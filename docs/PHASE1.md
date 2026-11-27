@@ -59,15 +59,17 @@ groups, RSVP and invitation pages, server database, web sign-in.
 
 ## Build order (a commit after each step)
 
-1. Tag the old version; set up the Android app (Vite, React, Tailwind, Capacitor) and build a test APK.
-2. Native parts: contacts reader and WhatsApp sender. **Test on your phone early** with a send to yourself.
-3. Card reading: server function with Claude, upload screen, confirm the name spot and functions.
-4. Contacts screen and manual add.
-5. Names screen: cleaning, duplicates, editing, optional Gujarati/Hindi letters.
-6. Functions and per-guest blanks screen.
-7. Message screen in three languages.
-8. Final list and sending flow.
-9. Tests, and a guide to install the pilot APK on relatives' phones.
+- [x] Tag the old version; set up the Android app (Vite, React, Tailwind, Capacitor) and build a test APK.
+- [x] Native parts: contacts reader and WhatsApp sender, with a "Check this phone" screen.
+- [x] Card reading: server functions with Claude (card reading, name conversion), upload screen, confirm the name spot and functions, "fill in by hand" fallback.
+- [x] Contacts screen and manual add (plus .vcf/.csv files and pasted lists).
+- [x] Names screen: cleaning, duplicates, editing, quick Shri / Smt. / bhai / ben / & Family, optional Gujarati/Hindi letters.
+- [x] Functions and per-guest blanks screen.
+- [x] Message screen in three languages, with live card and message preview.
+- [x] Final list and sending flow, with undo, skip and "pick the chat in WhatsApp".
+- [x] Unit tests (59) and a setup guide ([SETUP.md](SETUP.md)).
+- [ ] **On a real phone:** contacts with WhatsApp marks, and a card photo opening in the right chat.
+- [ ] **With your Claude key:** card reading on the real card, and name conversion.
 
 ## Needed from you
 
