@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { CARD_READING_PROMPT, CardReadingSchema } from "../src/lib/card-schema";
-import { checkPilotCode, json, preflight } from "./_shared";
+import { CARD_READING_PROMPT, CardReadingSchema } from "../src/lib/card-schema.js";
+import { checkPilotCode, json, preflight } from "./_shared.js";
 
 const Body = z.object({
   /** JPEG or PNG, base64 without the data: prefix. At most 2576 px on the long edge. */

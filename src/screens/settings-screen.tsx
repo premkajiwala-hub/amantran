@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Card, Field, Notice, inputClass } from "@/components/ui";
-import { getPilotCode, setPilotCode } from "@/lib/api";
+import { ApiError, callApi, getApiBase, getPilotCode, setApiBase, setPilotCode } from "@/lib/api";
 
 export function SettingsScreen({
   onClose,
@@ -11,8 +11,25 @@ export function SettingsScreen({
   onPhoneCheck: () => void;
   onStartOver: () => Promise<void>;
 }) {
+  const [base, setBase] = useState(getApiBase());
   const [code, setCode] = useState(getPilotCode());
-  const [saved, setSaved] = useState(false);
+  const [result, setResult] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  async function saveAndTest() {
+    setApiBase(base);
+    setPilotCode(code);
+    setTesting(true);
+    setResult(null);
+    try {
+      await callApi("ping", {});
+      setResult({ tone: "good", text: "Saved. Card reading is ready." });
+    } catch (e) {
+      setResult({ tone: "bad", text: e instanceof ApiError ? e.message : "Couldn't reach the server." });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 px-4 pb-8 pt-[max(12px,env(safe-area-inset-top))]">
@@ -24,26 +41,31 @@ export function SettingsScreen({
       </header>
 
       <Card className="flex flex-col gap-3">
-        <Field label="Pilot code" hint="Needed for Amantran to read cards. Ask whoever shared the app with you.">
+        <h2 className="font-semibold">Card reading</h2>
+        <Field label="Server address" hint="Your Vercel address, e.g. https://amantran-xyz.vercel.app">
           <input
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setSaved(false);
-            }}
+            value={base}
+            onChange={(e) => setBase(e.target.value)}
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder="https://…vercel.app"
             className={inputClass}
           />
         </Field>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setPilotCode(code);
-            setSaved(true);
-          }}
-        >
-          Save code
+        <Field label="Pilot code" hint="The code you chose when setting up the server.">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoCapitalize="off"
+            autoCorrect="off"
+            className={inputClass}
+          />
+        </Field>
+        <Button variant="secondary" onClick={() => void saveAndTest()} disabled={testing}>
+          {testing ? "Checking…" : "Save and test"}
         </Button>
-        {saved ? <Notice tone="good">Saved.</Notice> : null}
+        {result ? <Notice tone={result.tone}>{result.text}</Notice> : null}
       </Card>
 
       <Card className="flex flex-col gap-2">

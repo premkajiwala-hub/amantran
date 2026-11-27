@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { checkPilotCode, json, preflight } from "./_shared";
+import { checkPilotCode, json, preflight } from "./_shared.js";
 
 const Body = z.object({
   target: z.enum(["gu", "hi"]),
