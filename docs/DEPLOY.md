@@ -1,62 +1,81 @@
 # Putting Amantran online for the pilot
 
-This puts the app on a free Vercel site with a free Neon database, so family members can use it from their phones. It takes about 30 minutes. Nothing here costs money at pilot scale.
+About 30 minutes, all on free plans: Vercel hosts the app, Neon (added from inside Vercel) is the database, and Google handles sign-in. Database tables are created automatically on every deploy.
 
-## 1. Database (Neon)
+You'll create accounts and paste secrets yourself; nothing here needs a credit card.
 
-1. Create a free account at neon.tech and a project. Pick the region closest to India (Singapore, or Mumbai if offered).
-2. Copy the connection string (it starts with `postgres://` and ends with `?sslmode=require`).
-3. Create the tables from your computer, in the `D:\Amantran` folder:
+## Step 1: Put the site on Vercel (5 min)
 
-   ```powershell
-   $env:DATABASE_URL="postgres://…your connection string…"; npm run db:migrate
-   ```
+1. Go to **vercel.com/new** and sign in with GitHub.
+2. Under *Import Git Repository*, allow Vercel to see the private **amantran** repository, then click **Import**.
+3. Leave every setting as it is and click **Deploy**.
+4. When it finishes, note the site address, e.g. `https://amantran-xyz.vercel.app`. The page will say sign-in isn't set up yet; that's expected.
+5. **Settings → Functions → Function Region**: choose **Mumbai, India (bom1)** and save.
 
-Storage estimate: each household's card and link preview take about 150 KB, so a 500-household wedding uses about 75 MB of Neon's free 0.5 GB.
+## Step 2: Add the database (3 min)
 
-## 2. Google sign-in
+1. In the project, open **Storage → Create Database → Neon (Serverless Postgres)**.
+2. Pick the region closest to India (Singapore, or Mumbai if listed) and the free plan.
+3. Connect it to the project for **all environments**. Vercel adds `DATABASE_URL` for you.
 
-1. Go to console.cloud.google.com, create a project called Amantran.
-2. **APIs & Services → OAuth consent screen**: choose *External*, leave it in **Testing** mode, and add every host's Gmail address under *Test users* (up to 100). Testing mode needs no Google review.
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
+Storage estimate: each household's card and preview take about 150 KB, so a 500-household wedding uses about 75 MB of the free 0.5 GB.
+
+## Step 3: Create the two secrets (1 min)
+
+In the `D:\Amantran` folder on your computer:
+
+```powershell
+npm run secrets
+```
+
+This creates `.env.deploy.local` (never committed). Open it and keep it private. **Never change `APP_SECRET` after guests are imported**: phone numbers are encrypted with it.
+
+## Step 4: Google sign-in (10 min)
+
+1. Go to **console.cloud.google.com** and create a project named *Amantran*.
+2. Open **Google Auth Platform** (older screens call it *OAuth consent screen*) and click **Get started**:
+   - App name *Amantran*, your email as support and contact email.
+   - Audience: **External**.
+3. **Audience → Test users**: add the Gmail address of every host who'll use the pilot (up to 100). Leaving the app in *Testing* means Google doesn't need to review it.
+4. **Clients → Create client → Web application**:
    - Authorized redirect URI: `https://<your-site>.vercel.app/auth/google/callback`
-4. Copy the client ID and client secret.
+5. Copy the **Client ID** and **Client secret**.
 
-## 3. Hosting (Vercel)
+## Step 5: Add the settings in Vercel (5 min)
 
-1. Sign in to vercel.com with GitHub and import the private `amantran` repository.
-2. In **Settings → Functions**, set the region to Mumbai (`bom1`).
-3. In **Settings → Environment Variables**, add:
+**Settings → Environment Variables**, for all environments:
 
-   | Name | Value |
-   | --- | --- |
-   | `APP_URL` | `https://<your-site>.vercel.app` |
-   | `APP_SECRET` | 32+ random characters (see below) |
-   | `DATABASE_URL` | the Neon connection string |
-   | `GOOGLE_CLIENT_ID` | from step 2 |
-   | `GOOGLE_CLIENT_SECRET` | from step 2 |
-   | `ALLOWED_EMAILS` | comma-separated Gmail addresses of the hosts |
-   | `CRON_SECRET` | another random string (used by the daily clean-up) |
+| Name | Value |
+| --- | --- |
+| `APP_URL` | your site address, e.g. `https://amantran-xyz.vercel.app` |
+| `APP_SECRET` | from `.env.deploy.local` |
+| `CRON_SECRET` | from `.env.deploy.local` |
+| `GOOGLE_CLIENT_ID` | from step 4 |
+| `GOOGLE_CLIENT_SECRET` | from step 4 |
+| `ALLOWED_EMAILS` | hosts' Gmail addresses, comma-separated (same as the test users) |
 
-   Make a random secret:
+Then **Deployments → ⋯ on the latest → Redeploy**. This deploy also creates the database tables.
 
-   ```powershell
-   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-   ```
+## Step 6: Check it end to end
 
-   Keep `APP_SECRET` safe and never change it after guests are imported: phone numbers are encrypted with it.
-
-4. Deploy. Vercel runs the daily clean-up from `vercel.json`, which deletes each wedding's data 30 days after its last function.
-
-## 4. Before inviting real guests
-
-- [ ] Sign in with Google on the live site.
-- [ ] Add yourself as a guest, approve, and send yourself an invitation from the send queue.
-- [ ] On an Android phone and an iPhone, check that the card shows as the link preview in WhatsApp, and that the invitation page and RSVP work.
-- [ ] Ask someone fluent to read the Hindi and Gujarati messages and invitation page text.
+- [ ] Open the site and **Continue with Google**.
+- [ ] Create the wedding, add yourself as a guest, approve, and send yourself the invitation from the send queue.
+- [ ] On an Android phone and an iPhone: the card shows as the link preview in WhatsApp, and the invitation page and RSVP work.
+- [ ] Someone fluent reads the Hindi and Gujarati messages and invitation page.
 - [ ] Send the first 20–30 invitations to close family, then continue in sessions.
+
+## If something goes wrong
+
+| What you see | Fix |
+| --- | --- |
+| Login page shows no Google button | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` missing; add them and redeploy |
+| Google says *redirect_uri_mismatch* | The redirect URI in step 4 must match the site address exactly, ending in `/auth/google/callback` |
+| *This email isn't on the pilot list* | Add the address to `ALLOWED_EMAILS` and redeploy |
+| Google says *access blocked* | Add the address as a test user in step 3 |
+| Error page after sign-in | Check `APP_SECRET` is set and the database is connected, then redeploy |
 
 ## Notes
 
-- Vercel's free (Hobby) plan is for non-commercial use, which fits a free family pilot. Moving to paid plans comes with pricing decisions after the pilot.
-- Card images are resized in the browser to stay under Vercel's 4.5 MB request limit.
+- Vercel's free plan is for non-commercial use, which fits a free family pilot.
+- A daily job (`vercel.json`) deletes each wedding's data 30 days after its last function.
+- Every push to `main` on GitHub redeploys the site automatically.
