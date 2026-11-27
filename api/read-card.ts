@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { CARD_READING_PROMPT, CardReadingSchema } from "../src/lib/card-schema.js";
+import { CARD_READING_PROMPT, CardReadingSchema } from "./_card-schema.js";
 import { checkPilotCode, json, preflight } from "./_shared.js";
 
 const Body = z.object({
