@@ -1,0 +1,175 @@
+package com.amantran.app.data
+
+import com.amantran.app.logic.ProjectLogic
+import com.amantran.app.logic.Templates
+import com.amantran.app.model.CardInfo
+import com.amantran.app.model.EventFunction
+import com.amantran.app.model.Guest
+import com.amantran.app.model.GuestSource
+import com.amantran.app.model.Lang
+import com.amantran.app.model.MessageSettings
+import com.amantran.app.model.NameFlag
+import com.amantran.app.model.NumberStatus
+import com.amantran.app.model.Project
+import com.amantran.app.model.SendStatus
+import com.amantran.app.model.SlotKind
+import com.amantran.app.model.Step
+import com.amantran.app.model.TextAlign
+import com.amantran.app.model.TextSlot
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Saves the project as JSON on the phone. Unknown or missing fields fall back to defaults. */
+object ProjectJson {
+    private const val VERSION = 2
+
+    private inline fun <reified E : Enum<E>> enumOf(value: String?, fallback: E): E =
+        enumValues<E>().firstOrNull { it.name == value } ?: fallback
+
+    private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key, "")
+    private fun JSONObject.strOrNull(key: String): String? = if (!has(key) || isNull(key)) null else optString(key)
+    private fun JSONObject.float(key: String, fallback: Float): Float =
+        if (has(key) && !isNull(key)) optDouble(key, fallback.toDouble()).toFloat() else fallback
+
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+    private fun JSONArray.strings(): List<String> = (0 until length()).map { optString(it) }
+
+    fun toJson(p: Project): String = JSONObject().apply {
+        put("version", VERSION)
+        put("step", p.step.name)
+        put("card", p.card?.let {
+            JSONObject().put("width", it.width).put("height", it.height).put("fileName", it.fileName).put("revision", it.revision)
+        } ?: JSONObject.NULL)
+        put("namePlaced", p.namePlaced)
+        put("slots", JSONArray().apply { p.slots.forEach { put(slotJson(it)) } })
+        put("coupleNames", p.coupleNames)
+        put("coupleNamesEnglish", p.coupleNamesEnglish)
+        put("hostLine", p.hostLine)
+        put("cardLanguage", p.cardLanguage.code)
+        put("functions", JSONArray().apply { p.functions.forEach { put(functionJson(it)) } })
+        put("guests", JSONArray().apply { p.guests.forEach { put(guestJson(it)) } })
+        put("message", JSONObject().put("language", p.message.language.code).put("body", p.message.body).put("edited", p.message.edited))
+        put("whatsappPackage", p.whatsappPackage)
+    }.toString()
+
+    private fun slotJson(s: TextSlot) = JSONObject().apply {
+        put("id", s.id)
+        put("kind", s.kind.name)
+        put("label", s.label)
+        put("x", s.x.toDouble())
+        put("y", s.y.toDouble())
+        put("width", s.width.toDouble())
+        put("size", s.size.toDouble())
+        put("color", s.color)
+        put("align", s.align.name)
+        put("fonts", JSONObject().apply { s.fonts.forEach { (lang, key) -> put(lang.code, key) } })
+        put("maxLines", s.maxLines)
+        put("defaultValue", s.defaultValue)
+    }
+
+    private fun functionJson(f: EventFunction) = JSONObject().apply {
+        put("id", f.id)
+        put("name", f.name)
+        put("date", f.date ?: JSONObject.NULL)
+        put("dateText", f.dateText)
+        put("time", f.time)
+        put("venue", f.venue)
+        put("address", f.address)
+    }
+
+    private fun guestJson(g: Guest) = JSONObject().apply {
+        put("id", g.id)
+        put("source", g.source.name)
+        put("contactName", g.contactName)
+        put("name", g.name)
+        put("latinName", g.latinName ?: JSONObject.NULL)
+        put("phone", g.phone)
+        put("e164", g.e164 ?: JSONObject.NULL)
+        put("numberStatus", g.numberStatus.name)
+        put("onWhatsApp", g.onWhatsApp ?: JSONObject.NULL)
+        put("flags", JSONArray(g.flags.map { it.name }))
+        put("reviewed", g.reviewed)
+        put("functionIds", JSONArray(g.functionIds.toList()))
+        put("extras", JSONObject(g.extras as Map<*, *>))
+        put("sendStatus", g.sendStatus.name)
+        put("sentAt", g.sentAt ?: JSONObject.NULL)
+    }
+
+    fun fromJson(text: String): Project {
+        val o = JSONObject(text)
+        val defaults = ProjectLogic.newProject()
+        val card = o.optJSONObject("card")?.let {
+            CardInfo(it.optInt("width"), it.optInt("height"), it.str("fileName"), it.optLong("revision"))
+        }?.takeIf { it.width > 0 && it.height > 0 }
+        val message = o.optJSONObject("message")?.let {
+            val lang = Lang.of(it.strOrNull("language"))
+            MessageSettings(lang, it.strOrNull("body") ?: Templates.DEFAULTS.getValue(lang), it.optBoolean("edited"))
+        } ?: defaults.message
+        return Project(
+            step = enumOf(o.strOrNull("step"), Step.CARD),
+            card = card,
+            namePlaced = o.optBoolean("namePlaced"),
+            slots = o.optJSONArray("slots")?.objects()?.map(::slotFrom) ?: emptyList(),
+            coupleNames = o.str("coupleNames"),
+            coupleNamesEnglish = o.str("coupleNamesEnglish"),
+            hostLine = o.str("hostLine"),
+            cardLanguage = Lang.of(o.strOrNull("cardLanguage")),
+            functions = o.optJSONArray("functions")?.objects()?.map(::functionFrom) ?: emptyList(),
+            guests = o.optJSONArray("guests")?.objects()?.map(::guestFrom) ?: emptyList(),
+            message = message,
+            whatsappPackage = o.strOrNull("whatsappPackage") ?: Project.WHATSAPP,
+        )
+    }
+
+    private fun slotFrom(o: JSONObject): TextSlot {
+        val base = TextSlot.defaultName()
+        val fonts = o.optJSONObject("fonts")?.let { f ->
+            Lang.entries.associateWith { lang -> f.strOrNull(lang.code) ?: TextSlot.DEFAULT_FONTS.getValue(lang) }
+        } ?: TextSlot.DEFAULT_FONTS
+        return TextSlot(
+            id = o.strOrNull("id") ?: "name",
+            kind = enumOf(o.strOrNull("kind"), SlotKind.NAME),
+            label = o.strOrNull("label") ?: base.label,
+            x = o.float("x", base.x),
+            y = o.float("y", base.y),
+            width = o.float("width", base.width),
+            size = o.float("size", base.size),
+            color = if (o.has("color")) o.optInt("color", base.color) else base.color,
+            align = enumOf(o.strOrNull("align"), TextAlign.CENTER),
+            fonts = fonts,
+            maxLines = o.optInt("maxLines", 2).coerceIn(1, 2),
+            defaultValue = o.str("defaultValue"),
+        )
+    }
+
+    private fun functionFrom(o: JSONObject) = EventFunction(
+        id = o.strOrNull("id") ?: com.amantran.app.model.newId(),
+        name = o.str("name"),
+        date = o.strOrNull("date"),
+        dateText = o.str("dateText"),
+        time = o.str("time"),
+        venue = o.str("venue"),
+        address = o.str("address"),
+    )
+
+    private fun guestFrom(o: JSONObject): Guest {
+        val extras = o.optJSONObject("extras")?.let { e -> e.keys().asSequence().associateWith { e.optString(it) } } ?: emptyMap()
+        return Guest(
+            id = o.strOrNull("id") ?: com.amantran.app.model.newId(),
+            source = enumOf(o.strOrNull("source"), GuestSource.MANUAL),
+            contactName = o.str("contactName"),
+            name = o.str("name"),
+            latinName = o.strOrNull("latinName"),
+            phone = o.str("phone"),
+            e164 = o.strOrNull("e164"),
+            numberStatus = enumOf(o.strOrNull("numberStatus"), NumberStatus.INVALID),
+            onWhatsApp = if (!o.has("onWhatsApp") || o.isNull("onWhatsApp")) null else o.optBoolean("onWhatsApp"),
+            flags = o.optJSONArray("flags")?.strings()?.mapNotNull { n -> NameFlag.entries.firstOrNull { it.name == n } } ?: emptyList(),
+            reviewed = o.optBoolean("reviewed"),
+            functionIds = o.optJSONArray("functionIds")?.strings()?.toSet() ?: emptySet(),
+            extras = extras,
+            sendStatus = enumOf(o.strOrNull("sendStatus"), SendStatus.PENDING),
+            sentAt = if (!o.has("sentAt") || o.isNull("sentAt")) null else o.optLong("sentAt"),
+        )
+    }
+}
