@@ -1,7 +1,7 @@
 // Builds the Android app (debug APK) and copies it to ./apk/amantran-debug.apk.
 // Finds the Android SDK and a Java 21 JDK in their usual Windows/macOS/Linux places
 // when ANDROID_HOME / JAVA_HOME aren't set.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -58,8 +58,14 @@ const env = {
 if (jdk) env.JAVA_HOME = jdk;
 console.log(`Android SDK: ${sdk}\nJava: ${jdk ?? "(from PATH)"}`);
 
+const release = process.argv.includes("--release");
+if (release && !existsSync(path.join("android", "keystore.properties"))) {
+  console.error("No release key yet. Run: node scripts/make-release-key.mjs");
+  process.exit(1);
+}
+
 const gradlew = path.resolve("android", win ? "gradlew.bat" : "gradlew");
-const args = ["assembleDebug", "--console=plain"];
+const args = [release ? "assembleRelease" : "assembleDebug", "--console=plain"];
 // Windows runs .bat files through cmd.exe; the arguments are fixed, so nothing needs escaping.
 const result = win
   ? spawnSync("cmd.exe", ["/d", "/c", gradlew, ...args], { cwd: "android", env, stdio: "inherit" })
@@ -67,6 +73,8 @@ const result = win
 if (result.status !== 0) process.exit(result.status ?? 1);
 
 mkdirSync("apk", { recursive: true });
-const out = path.join("apk", "amantran-debug.apk");
-copyFileSync(path.join("android", "app", "build", "outputs", "apk", "debug", "app-debug.apk"), out);
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+const kind = release ? "release" : "debug";
+const out = path.join("apk", release ? `amantran-v${version}.apk` : "amantran-debug.apk");
+copyFileSync(path.join("android", "app", "build", "outputs", "apk", kind, `app-${kind}.apk`), out);
 console.log(`\nBuilt ${out}`);
