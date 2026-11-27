@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: #fbf8f3;
+  --color-card: #ffffff;
+  --color-ink: #2a2118;
+  --color-muted: #6f6357;
+  --color-line: #e6ddd0;
+  --color-maroon: #8b1e2d;
+  --color-maroon-dark: #6e1724;
+  --color-maroon-soft: #f6e7e9;
+  --color-saffron: #e3a23b;
+  --color-saffron-soft: #fbf0dc;
+  --color-leaf: #2f7d4f;
+  --color-leaf-soft: #e4f2e9;
+  --color-alert: #b4471f;
+  --color-alert-soft: #fbe9e1;
+  --font-sans: var(--font-noto-sans), var(--font-noto-deva), var(--font-noto-guj), system-ui,
+    sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-maroon);
+  outline-offset: 2px;
 }
