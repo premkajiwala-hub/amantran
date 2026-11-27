@@ -17,10 +17,11 @@ Decisions (27 Nov 2026):
 
 ## The six screens
 
-1. **Upload your card** (photo or PDF). AI reads it and shows:
-   - the couple's names, and every function with its date, time and venue (all editable);
-   - where the guest's name goes, marked on the card; drag it if it's slightly off;
-   - any other blanks for guests, such as "No. of persons ____", which become per-guest fields.
+1. **Upload your card** (photo or PDF; for a PDF with several pages, pick the page with the name blank).
+   - **Place the name once:** drag a sample name onto the blank (or tap where it goes), set its size, width,
+     colour and font. Every guest's name goes in that same spot; long names shrink or wrap to fit.
+   - Other blanks (e.g. "sahparivar", number of persons) can be added as extra text boxes.
+   - Couple's names, host and functions are typed in, or read by AI when the optional server is set up.
 2. **Contacts.** With permission, the phone's contacts load; those on WhatsApp are marked. Pick invitees
    (search, "select all on WhatsApp") or add someone by name and number.
 3. **Names.** Names are cleaned automatically ("Prem College" → "Prem"). Awkward names and duplicates
@@ -36,12 +37,15 @@ Decisions (27 Nov 2026):
 
 ## How it's built
 
-- **Capacitor** Android app: web screens (React, Vite, Tailwind) plus two small native parts in Kotlin:
+- **Native Android app in Kotlin with Jetpack Compose** (rebuilt from the Capacitor version in v0.3.0 for real
+  buttons, back navigation and smoother screens). It includes:
   - a contacts reader that also marks contacts who are on WhatsApp (from WhatsApp's own entries in the phone's contacts);
   - a WhatsApp sender that opens a specific chat with the card photo and caption.
-- Cards are drawn on the phone; Gujarati, Hindi and English fonts are built into the app, so it works offline.
-- **Card reading:** a small server function (Vercel) sends the card image to Claude, which returns the functions,
-  the couple's names and the blanks' positions. It needs an Anthropic API key and a pilot access code.
+- Cards are drawn on the phone with the same code for the preview and the sent picture; Gujarati, Hindi and
+  English fonts are built into the app, so it works offline.
+- **Card reading (optional):** a small server function (Vercel) sends the card image to Claude, which returns the
+  functions, the couple's names and the blanks' positions. It needs an Anthropic API key and a pilot access code.
+  Without it, everything is done by hand in the app.
 - **Install:** share the APK file with relatives; Android asks once to allow installing it.
 
 Reused from the first version: phone number checks, name-cleaning rules, text fitting, card drawing,
@@ -54,7 +58,7 @@ groups, RSVP and invitation pages, server database, web sign-in.
 | Risk | If it happens |
 | --- | --- |
 | Opening a specific WhatsApp chat with a photo uses an undocumented WhatsApp option | Fall back to WhatsApp's share screen with the guest's name ready to search (2–3 extra taps) |
-| AI puts the name spot slightly off on unusual cards | Drag the box to the right place once; every guest's card follows |
+| AI puts the name spot slightly off on unusual cards | Drag the name to the right place once; every guest's card follows |
 | WhatsApp marks are missing in a phone's contacts | All contacts are shown; numbers not on WhatsApp are caught when sending |
 
 ## Build order (a commit after each step)
@@ -67,7 +71,9 @@ groups, RSVP and invitation pages, server database, web sign-in.
 - [x] Functions and per-guest blanks screen.
 - [x] Message screen in three languages, with live card and message preview.
 - [x] Final list and sending flow, with undo, skip and "pick the chat in WhatsApp".
-- [x] Unit tests (59) and a setup guide ([SETUP.md](SETUP.md)).
+- [x] Unit tests (59) and a setup guide.
+- [x] v0.3.0: rebuilt as a native Kotlin app; name placed once by dragging; fixed the freeze after choosing a card;
+  back arrow, Back/Next buttons and the phone's back button on every screen. 27 unit tests.
 - [ ] **On a real phone:** contacts with WhatsApp marks, and a card photo opening in the right chat.
 - [ ] **With your Claude key:** card reading on the real card, and name conversion.
 
