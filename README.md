@@ -28,4 +28,16 @@ Open http://localhost:3000 and choose **Continue as test host**. Local data live
 
 ## Configuration
 
-Copy `.env.example` to `.env.local` to change settings. Nothing is required for local development. Hosting the pilot needs `APP_URL`, `APP_SECRET`, `DATABASE_URL` and Google sign-in keys.
+Copy `.env.example` to `.env.local` to change settings. Nothing is required for local development. Hosting the pilot needs `APP_URL`, `APP_SECRET`, `DATABASE_URL` and Google sign-in keys: see [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## How it works
+
+1. **Event**: couple, hosts and functions, in English, Hindi and Gujarati.
+2. **Guests**: import a list; numbers are checked, de-duplicated and encrypted.
+3. **Names**: each contact becomes a household line like "Shri Rajeshbhai Patel & Family".
+4. **Groups**: each group has its own language, name style and functions.
+5. **Card**: upload a card and draw the name box; names shrink to fit.
+6. **Messages**: ready-made WhatsApp messages per language, editable per group.
+7. **Review**: approving renders every household's card and freezes its message.
+8. **Send**: one tap opens WhatsApp with the message typed in; the host taps Send.
+9. **RSVPs**: guests answer on their personal page; the host sees headcounts per function.
