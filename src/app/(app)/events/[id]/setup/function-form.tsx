@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import { FUNCTION_PRESETS } from "@/lib/i18n";
@@ -16,23 +16,23 @@ export function FunctionForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   onDone?: () => void;
 }) {
-  const [state, onSubmit, pending] = useFormAction(action);
   const [names, setNames] = useState({
     name: fn?.name ?? "",
     hi: fn?.localizedNames.hi ?? "",
     gu: fn?.localizedNames.gu ?? "",
   });
   const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state?.ok) {
+  const [state, onSubmit, pending] = useFormAction(async (prev: FormState, formData: FormData) => {
+    const result = await action(prev, formData);
+    if (result?.ok) {
       if (!fn) {
         formRef.current?.reset();
         setNames({ name: "", hi: "", gu: "" });
       }
       onDone?.();
     }
-  }, [state, fn, onDone]);
+    return result;
+  });
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-3">
