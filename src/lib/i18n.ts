@@ -1,4 +1,4 @@
-import type { Lang } from "@/db/schema";
+import type { Lang } from "./langs";
 
 export const LANGUAGE_NAMES: Record<Lang, { english: string; native: string }> = {
   en: { english: "English", native: "English" },
@@ -37,15 +37,3 @@ export function formatTime(time: string, lang: Lang): string {
     timeZone: "UTC",
   }).format(date);
 }
-
-/** Common Indian wedding functions, with names in Hindi and Gujarati. */
-export const FUNCTION_PRESETS: { name: string; hi: string; gu: string }[] = [
-  { name: "Ganesh Sthapana", hi: "गणेश स्थापना", gu: "ગણેશ સ્થાપના" },
-  { name: "Mehendi", hi: "मेहंदी", gu: "મહેંદી" },
-  { name: "Haldi", hi: "हल्दी", gu: "પીઠી" },
-  { name: "Mameru", hi: "मामेरा", gu: "મામેરું" },
-  { name: "Sangeet", hi: "संगीत संध्या", gu: "સંગીત સંધ્યા" },
-  { name: "Garba", hi: "गरबा", gu: "રાસ ગરબા" },
-  { name: "Wedding", hi: "शुभ विवाह", gu: "શુભ લગ્ન" },
-  { name: "Reception", hi: "स्वागत समारोह", gu: "સ્વાગત સમારંભ" },
-];

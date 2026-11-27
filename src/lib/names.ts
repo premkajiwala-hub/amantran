@@ -1,4 +1,4 @@
-import type { NameStyle } from "@/db/schema";
+export type NameStyle = "formal" | "friendly" | "custom";
 
 export type NameFlag =
   | "empty"

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   --color-paper: #fbf8f3;
   --color-card: #ffffff;
   --color-ink: #2a2118;
@@ -15,18 +15,24 @@
   --color-leaf-soft: #e4f2e9;
   --color-alert: #b4471f;
   --color-alert-soft: #fbe9e1;
-  --font-sans: var(--font-noto-sans), var(--font-noto-deva), var(--font-noto-guj), system-ui,
-    sans-serif;
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light;
 }
 
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
 body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {

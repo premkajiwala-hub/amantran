@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TEMPLATES, missingPlaceholders, renderMessage, unknownPlaceholders } from "./templates";
+import { DEFAULT_TEMPLATES, renderMessage, unknownPlaceholders } from "./templates";
 
 const vars = {
-  greeting_name: "Rajeshbhai",
-  formal_line: "Shri Rajeshbhai Patel & Family",
+  name: "Rajeshbhai Patel",
   couple: "Rita & Parth",
-  hosts: "Shah family",
   functions: "Mehendi, Wedding",
-  first_date: "Saturday, 19 December 2026",
-  invite_link: "https://x.test/i/abc",
+  date: "20 December 2026",
+  venue: "Shubh Banquet, Surat",
+  host: "Shah family",
 };
 
 describe("renderMessage", () => {
@@ -16,13 +15,13 @@ describe("renderMessage", () => {
     for (const t of Object.values(DEFAULT_TEMPLATES)) {
       const out = renderMessage(t, vars);
       expect(out).not.toMatch(/\{[a-z_]+\}/);
-      expect(out).toContain("https://x.test/i/abc");
-      expect(out).toContain("Rajeshbhai");
+      expect(out).toContain("Rajeshbhai Patel");
+      expect(out).toContain("Rita & Parth");
     }
   });
 
-  it("drops a sign-off line when there's no host line", () => {
-    const out = renderMessage(DEFAULT_TEMPLATES.en, { ...vars, hosts: "" });
+  it("drops a sign-off line when there's no host", () => {
+    const out = renderMessage(DEFAULT_TEMPLATES.en, { ...vars, host: "" });
     expect(out).not.toContain("—");
     expect(out.endsWith("🙏")).toBe(true);
   });
@@ -36,12 +35,8 @@ describe("renderMessage", () => {
   });
 });
 
-describe("template checks", () => {
-  it("requires the invitation link", () => {
-    expect(missingPlaceholders("Dear {greeting_name}")).toEqual(["invite_link"]);
-    expect(missingPlaceholders(DEFAULT_TEMPLATES.gu)).toEqual([]);
-  });
-  it("finds typos in placeholders", () => {
-    expect(unknownPlaceholders("Dear {greting_name} {invite_link}")).toEqual(["greting_name"]);
+describe("unknownPlaceholders", () => {
+  it("finds typos", () => {
+    expect(unknownPlaceholders("Dear {nam} {couple}")).toEqual(["nam"]);
   });
 });

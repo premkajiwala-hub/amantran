@@ -1,5 +1,5 @@
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
-import type { NumberStatus } from "@/db/schema";
+import type { NumberStatus } from "./types";
 
 export type PhoneCheck = {
   status: NumberStatus;
@@ -8,14 +8,16 @@ export type PhoneCheck = {
   country?: string;
   /** Display form with middle digits hidden, e.g. +91 98•••••210. */
   masked: string;
+  /** Full display form, e.g. +91 98765 43210. */
+  display?: string;
 };
 
-/** Statuses that can be sent to (after the host confirms assumed country codes). */
+/** Statuses that can be sent to. Numbers without a country code from an Indian phone get +91. */
 export const SENDABLE: NumberStatus[] = ["valid", "assumed_cc", "landline", "us"];
 
 export const NUMBER_STATUS_LABELS: Record<NumberStatus, string> = {
   valid: "Valid",
-  assumed_cc: "+91 assumed",
+  assumed_cc: "+91 added",
   needs_cc: "Needs country code",
   invalid: "Invalid",
   landline: "Landline",
@@ -38,7 +40,7 @@ function maskRaw(raw: string): string {
 }
 
 function classify(
-  raw: string,
+  _raw: string,
   candidate: string,
   defaultCountry: CountryCode | undefined,
   assumed: boolean,
@@ -51,7 +53,7 @@ function classify(
   let status: NumberStatus = assumed ? "assumed_cc" : "valid";
   if (parsed.country === "US") status = "us";
   else if (type === "FIXED_LINE") status = "landline";
-  return { status, e164, country: parsed.country, masked };
+  return { status, e164, country: parsed.country, masked, display: parsed.formatInternational() };
 }
 
 /**

@@ -1,55 +1,48 @@
 import type { Lang } from "./langs";
 
 export const PLACEHOLDERS = [
-  { key: "greeting_name", label: "Greeting name", example: "Rajeshbhai" },
-  { key: "formal_line", label: "Full name line", example: "Shri Rajeshbhai Patel & Family" },
+  { key: "name", label: "Guest's name", example: "Rajeshbhai Patel" },
   { key: "couple", label: "Couple", example: "Rita & Parth" },
-  { key: "hosts", label: "Invited by", example: "Shah family" },
   { key: "functions", label: "Their functions", example: "Mehendi, Wedding" },
-  { key: "first_date", label: "First date", example: "Saturday, 19 December 2026" },
-  { key: "invite_link", label: "Invitation link", example: "https://amantran.example/i/…" },
+  { key: "date", label: "First date", example: "20 December 2026" },
+  { key: "venue", label: "Venue", example: "Shubh Banquet, Surat" },
+  { key: "host", label: "Invited by", example: "Shah family" },
 ] as const;
 
 export type PlaceholderKey = (typeof PLACEHOLDERS)[number]["key"];
 export type MessageVars = Record<PlaceholderKey, string>;
 
-/** Ready-made messages. Hosts can edit them per language and per group. */
+/** Ready-made messages that go with the card photo. Editable in the app. */
 export const DEFAULT_TEMPLATES: Record<Lang, string> = {
   en: [
-    "Dear {greeting_name},",
+    "Dear {name},",
     "",
-    "With the blessings of our elders, we warmly invite you and your family to the wedding of {couple}, starting {first_date}.",
+    "With the blessings of our elders, we warmly invite you and your family to the wedding of {couple}, starting {date}.",
     "",
-    "Your personal invitation, with all the details and RSVP: {invite_link}",
-    "",
-    "We would love to have you with us. 🙏",
-    "— {hosts}",
+    "Your invitation card is attached. We would love to have you with us. 🙏",
+    "— {host}",
   ].join("\n"),
   hi: [
-    "प्रिय {greeting_name},",
+    "प्रिय {name},",
     "",
-    "बड़ों के आशीर्वाद से, {couple} के शुभ विवाह में {first_date} से आप सपरिवार सादर आमंत्रित हैं।",
+    "बड़ों के आशीर्वाद से, {couple} के शुभ विवाह में {date} से आप सपरिवार सादर आमंत्रित हैं।",
     "",
-    "आपका व्यक्तिगत निमंत्रण, सभी कार्यक्रमों की जानकारी और RSVP: {invite_link}",
-    "",
-    "आपकी उपस्थिति हमारे लिए सौभाग्य होगी। 🙏",
-    "— {hosts}",
+    "निमंत्रण पत्र साथ में भेज रहे हैं। आपकी उपस्थिति हमारे लिए सौभाग्य होगी। 🙏",
+    "— {host}",
   ].join("\n"),
   gu: [
-    "પ્રિય {greeting_name},",
+    "પ્રિય {name},",
     "",
-    "વડીલોના આશીર્વાદ સાથે, {couple} ના શુભ લગ્ન પ્રસંગે {first_date} થી આપને સહપરિવાર પધારવા અમારું હાર્દિક આમંત્રણ છે.",
+    "વડીલોના આશીર્વાદ સાથે, {couple} ના શુભ લગ્ન પ્રસંગે {date} થી આપને સહપરિવાર પધારવા અમારું હાર્દિક આમંત્રણ છે.",
     "",
-    "આપનું વ્યક્તિગત આમંત્રણ, બધા પ્રસંગોની વિગતો અને RSVP: {invite_link}",
-    "",
-    "આપની હાજરી અમારા માટે આનંદની વાત હશે. 🙏",
-    "— {hosts}",
+    "આમંત્રણ પત્રિકા સાથે મોકલી છે. આપની હાજરી અમારા માટે આનંદની વાત હશે. 🙏",
+    "— {host}",
   ].join("\n"),
 };
 
 /**
- * Fills a template's {placeholders}. Lines that end up with no words (for example
- * "— " when there's no host line) are removed, and blank lines are collapsed.
+ * Fills a template's {placeholders}. Lines left with no words (for example "— " when
+ * there's no host line) are removed, and runs of blank lines are collapsed.
  */
 export function renderMessage(template: string, vars: Partial<MessageVars>): string {
   const filled = template.replace(/\{([a-z_]+)\}/g, (match, key: string) =>
@@ -65,14 +58,7 @@ export function renderMessage(template: string, vars: Partial<MessageVars>): str
     .trim();
 }
 
-export function missingPlaceholders(template: string): PlaceholderKey[] {
-  return template.includes("{invite_link}") ? [] : ["invite_link"];
-}
-
 export function unknownPlaceholders(template: string): string[] {
   const known = new Set<string>(PLACEHOLDERS.map((p) => p.key));
   return [...template.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]).filter((k) => !known.has(k));
 }
-
-/** wa.me links get unreliable when very long; Gujarati and Hindi letters take 9 URL characters each. */
-export const MAX_ENCODED_LENGTH = 4000;

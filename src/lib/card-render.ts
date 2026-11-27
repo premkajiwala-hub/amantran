@@ -1,4 +1,4 @@
-import type { CardSlot } from "@/db/schema";
+import type { CardSlot } from "./types";
 import { fontByKey, scriptOf } from "./card-fonts";
 import { fitText, LINE_HEIGHT } from "./fit";
 
