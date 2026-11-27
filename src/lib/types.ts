@@ -44,6 +44,8 @@ export type Guest = {
   contactName: string;
   /** The name written on the card and in the message. */
   name: string;
+  /** The English-letters name kept when names are converted to Gujarati or Hindi, for undo. */
+  latinName: string | null;
   phone: string;
   e164: string | null;
   numberStatus: NumberStatus;

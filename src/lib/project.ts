@@ -139,12 +139,14 @@ export function makeGuest(
     source: input.source,
     contactName: input.contactName.trim(),
     name,
+    latinName: null,
     phone: check.display ?? input.phone.trim(),
     e164: check.e164 ?? null,
     numberStatus: check.status,
     onWhatsApp: input.onWhatsApp,
     flags,
-    reviewed: flags.length === 0,
+    // Clean names are fine as they are; odd names and people not on WhatsApp get a look first.
+    reviewed: flags.length === 0 && input.onWhatsApp !== false,
     functionIds: project.functions.map((f) => f.id),
     extras: Object.fromEntries(
       project.slots.filter((s) => s.kind === "extra").map((s) => [s.id, s.defaultValue ?? ""]),
