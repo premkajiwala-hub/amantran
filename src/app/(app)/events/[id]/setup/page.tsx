@@ -3,7 +3,10 @@ import { asc, eq } from "drizzle-orm";
 import { Card, PageHeader } from "@/components/ui";
 import { eventFunctions } from "@/db/schema";
 import { requireEvent } from "@/lib/dal";
-import { deleteFunction, saveFunction, updateEvent } from "./actions";
+import { formatDate } from "@/lib/i18n";
+import { deletionDate } from "@/lib/purge";
+import { deleteEvent, deleteFunction, saveFunction, updateEvent } from "./actions";
+import { DeleteEvent } from "./delete-event";
 import { EventForm } from "./event-form";
 import { FunctionForm } from "./function-form";
 import { FunctionList } from "./function-list";
@@ -38,6 +41,14 @@ export default async function SetupPage({ params }: PageProps<"/events/[id]/setu
             <FunctionForm action={save} />
           </div>
         </Card>
+        <DeleteEvent
+          coupleNames={event.coupleNames}
+          deletionDate={(() => {
+            const d = deletionDate(functions.at(-1)?.date ?? null);
+            return d ? formatDate(d, "en") : null;
+          })()}
+          remove={deleteEvent.bind(null, id)}
+        />
       </div>
     </>
   );

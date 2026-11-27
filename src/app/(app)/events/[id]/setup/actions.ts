@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { eventFunctions, events, LANGS } from "@/db/schema";
@@ -121,6 +122,16 @@ export async function saveFunction(
   }
   revalidatePath(`/events/${eventId}`, "layout");
   return { ok: true };
+}
+
+/** Permanently deletes the wedding with every guest, number, card and RSVP. */
+export async function deleteEvent(eventId: string, confirmText: string): Promise<{ error?: string }> {
+  const { db, event } = await requireEvent(eventId);
+  if (confirmText.trim() !== event.coupleNames.trim()) {
+    return { error: "Type the couple's names exactly to confirm." };
+  }
+  await db.delete(events).where(eq(events.id, eventId));
+  redirect("/events");
 }
 
 export async function deleteFunction(eventId: string, functionId: string): Promise<void> {
