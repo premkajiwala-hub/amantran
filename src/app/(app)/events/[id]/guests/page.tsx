@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { Button, Card, PageHeader } from "@/components/ui";
 import { guestGroups, households, phoneNumbers } from "@/db/schema";
 import { requireEvent } from "@/lib/dal";
@@ -38,7 +38,10 @@ export default async function GuestsPage({ params }: PageProps<"/events/[id]/gue
       })
       .from(households)
       .leftJoin(guestGroups, eq(guestGroups.id, households.groupId))
-      .leftJoin(phoneNumbers, eq(phoneNumbers.householdId, households.id))
+      .leftJoin(
+        phoneNumbers,
+        and(eq(phoneNumbers.householdId, households.id), eq(phoneNumbers.isPrimary, true)),
+      )
       .where(eq(households.eventId, id))
       .orderBy(asc(households.rawName)),
   ]);

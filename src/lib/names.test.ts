@@ -37,6 +37,7 @@ describe("parseContactName", () => {
 
   it("flags initials", () => {
     expect(p("PK").flags).toContain("initials");
+    expect(p("PK").firstName).toBe("PK");
     expect(p("R.K.").flags).toContain("initials");
   });
 

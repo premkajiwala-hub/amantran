@@ -204,10 +204,11 @@ export function parseContactName(
     flags.add("initials");
   }
 
-  parts.firstName = titleCase(first);
+  const fix = flags.has("initials") ? (w: string) => w : titleCase;
+  parts.firstName = fix(first);
   if (kept.length > 1) {
     // Indian names often carry the father's name in the middle; invitations use first + surname.
-    parts.lastName = titleCase(kept[kept.length - 1]);
+    parts.lastName = fix(kept[kept.length - 1]);
   } else {
     flags.add("single_word");
   }
