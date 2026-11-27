@@ -12,9 +12,9 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-export const LANGS = ["en", "hi", "gu"] as const;
-export type Lang = (typeof LANGS)[number];
-export type NativeLang = Exclude<Lang, "en">;
+import { LANGS, type Lang, type NativeLang } from "../lib/langs";
+
+export { LANGS, type Lang, type NativeLang };
 
 export type NameStyle = "formal" | "friendly" | "custom";
 export type ReviewState = "needs_review" | "suggested" | "approved";
