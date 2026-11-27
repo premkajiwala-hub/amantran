@@ -76,7 +76,11 @@ export type Project = {
   card: CardInfo | null;
   /** Whether the AI has read the card (or the host filled the details in by hand). */
   cardRead: boolean;
+  /** True when the AI couldn't find a clear blank for the name and guessed. */
+  nameSpotGuessed: boolean;
+  /** As written on the card. */
   coupleNames: string;
+  coupleNamesEnglish: string;
   hostLine: string;
   cardLanguage: Lang;
   functions: EventFunction[];
