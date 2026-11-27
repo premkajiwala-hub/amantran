@@ -1,89 +1,75 @@
-# Amantran — Phase 1 (Guided pilot)
+# Amantran — Phase 1 (Guided pilot), revised
 
-Phase 1 is a free, Guided-only version of Amantran, piloted with one family wedding.
-Invitations are sent from the host's own WhatsApp: the app prepares each message and
-opens the chat, and the host taps Send. Nothing is ever sent automatically.
+**Goal:** deliver a personalized invitation card photo and message to as many guests as possible, as fast as possible.
+The host uploads their own card, picks guests from their contacts, fixes names, and then sends each guest
+their card with their name on it, with one tap per guest in WhatsApp.
 
-Out of scope for Phase 1: Auto mode (WhatsApp Business API), payments, Meta setup,
-company registration.
+Decisions (27 Nov 2026):
 
-## Decisions for Phase 1
+- **Android app** for the pilot. Only an Android app can open a guest's WhatsApp chat with the card photo
+  attached and the message typed in. iPhones are not supported in the pilot.
+- **No RSVP.** The message is the card photo plus text.
+- **No event setup, no card designer.** The app reads everything from the uploaded card. The card itself is never edited
+  or created in the app; the app only writes each guest's name (and any other guest blanks) onto it.
+- **No sign-in for the pilot.** Contacts come from the phone itself (WhatsApp has no sign-in or contacts access for other apps).
+  Google sign-in can come later, for backup across phones.
+- **Everything stays on the phone** (contacts, names, cards). Only the card image is sent to Amantran's server, which asks an AI to read it.
 
-- Product name: **Amantran**. Domain to be decided.
-- Free during the pilot. Pricing is decided after the pilot.
-- Guest-facing content in **English, Hindi and Gujarati**, selectable per group and per household.
-- Cards are rendered in the browser (correct Gujarati and Devanagari shaping, no render server),
-  then stored and served as the WhatsApp link preview.
-- Database: Postgres through Drizzle. Embedded PGlite for local development; any hosted
-  Postgres (Neon or Supabase) for the pilot via `DATABASE_URL`. Card images are stored in the
-  database for the pilot (about 150 KB per household).
-- Two Gujarati fonts (Hind Vadodara, Baloo Bhai) draw some joined letters as half-forms
-  (ગ્ન reads like ગન), so they're labelled "simpler joins" and aren't the defaults.
+## The six screens
 
-## Checklist
+1. **Upload your card** (photo or PDF). AI reads it and shows:
+   - the couple's names, and every function with its date, time and venue (all editable);
+   - where the guest's name goes, marked on the card; drag it if it's slightly off;
+   - any other blanks for guests, such as "No. of persons ____", which become per-guest fields.
+2. **Contacts.** With permission, the phone's contacts load; those on WhatsApp are marked. Pick invitees
+   (search, "select all on WhatsApp") or add someone by name and number.
+3. **Names.** Names are cleaned automatically ("Prem College" → "Prem"). Awkward names and duplicates
+   (same number twice, same name with different numbers) are flagged. Every name and number is visible and editable,
+   with quick buttons for Shri / Smt., bhai / ben and "& Family". Optional: convert names to Gujarati or Hindi letters (AI), then check them.
+4. **Functions.** Everyone is invited to every function on the card by default; untick per guest or for a selection.
+   Fill per-guest blanks found on the card (e.g. "Family" or "4").
+5. **Message.** Pick the English, Hindi or Gujarati message (already filled with the couple's names and dates from the card),
+   edit it, and preview it for any guest. `{name}` is replaced with each guest's name.
+6. **Send.** The final list in order. Tap **Start sending**: WhatsApp opens on the first guest's chat with their card photo
+   and message ready, you tap Send, come back, and the next guest is ready. Progress is saved; skip, undo and
+   "not on WhatsApp" are one tap.
 
-### 1. Setup
-- [x] `D:\Amantran`, git repo, private GitHub repo `amantran`
-- [x] README and this plan
+## How it's built
 
-### 2. Foundation
-- [x] Next.js 16, TypeScript, Tailwind 4
-- [x] Drizzle schema and migrations (PGlite locally, hosted Postgres for the pilot)
-- [x] Sign-in: dev login locally, Google sign-in for the hosted pilot, optional email allow-list
+- **Capacitor** Android app: web screens (React, Vite, Tailwind) plus two small native parts in Kotlin:
+  - a contacts reader that also marks contacts who are on WhatsApp (from WhatsApp's own entries in the phone's contacts);
+  - a WhatsApp sender that opens a specific chat with the card photo and caption.
+- Cards are drawn on the phone; Gujarati, Hindi and English fonts are built into the app, so it works offline.
+- **Card reading:** a small server function (Vercel) sends the card image to Claude, which returns the functions,
+  the couple's names and the blanks' positions. It needs an Anthropic API key and a pilot access code.
+- **Install:** share the APK file with relatives; Android asks once to allow installing it.
 
-### 3. Events and functions
-- [x] Couple, hosts (in three languages), default language, RSVP deadline, host's WhatsApp
-- [x] Functions with date, time, venue, map link, dress code; presets with Hindi and Gujarati names
+Reused from the first version: phone number checks, name-cleaning rules, text fitting, card drawing,
+message templates, and CSV/vCard import (as a manual fallback).
+Removed (kept in git history under the tag `web-prototype`): web event setup, card designer and starter cards,
+groups, RSVP and invitation pages, server database, web sign-in.
 
-### 4. Guest import
-- [x] CSV, Excel (.xlsx), vCard, paste, manual entry, Android contact picker
-- [x] Phone normalization (+91 default) and number statuses; numbers encrypted at rest
-- [x] Duplicate detection (by number, across the whole event)
+## Risks, tested first
 
-### 5. Households and names
-- [x] Salutation builder (Shri/Smt., bhai/ben/ji, "& Family")
-- [x] Rule-based flags (qualifiers, initials, relationship-only names, business names, emoji)
-- [x] Review grid with keyboard flow, bulk edits, merge, Hindi/Gujarati script name lines
-- [ ] Optional AI name suggestions — **deferred** until the pilot shows the rules aren't enough
+| Risk | If it happens |
+| --- | --- |
+| Opening a specific WhatsApp chat with a photo uses an undocumented WhatsApp option | Fall back to WhatsApp's share screen with the guest's name ready to search (2–3 extra taps) |
+| AI puts the name spot slightly off on unusual cards | Drag the box to the right place once; every guest's card follows |
+| WhatsApp marks are missing in a phone's contacts | All contacts are shown; numbers not on WhatsApp are caught when sending |
 
-### 6. Groups and languages
-- [x] Groups with name style, language (English, Hindi, Gujarati) and default functions
-- [x] Per-household language override
-- [x] Households × functions matrix
+## Build order (a commit after each step)
 
-### 7. Card designer
-- [x] Upload a card, draw the name and functions boxes
-- [x] Fonts for Latin, Devanagari and Gujarati
-- [x] Auto-fit and stress previews (longest real name, Gujarati, Hindi, long, short)
-- [x] Two simple starter cards for families without a designed card
-- [x] Browser rendering and storage of final cards and link-preview images
+1. Tag the old version; set up the Android app (Vite, React, Tailwind, Capacitor) and build a test APK.
+2. Native parts: contacts reader and WhatsApp sender. **Test on your phone early** with a send to yourself.
+3. Card reading: server function with Claude, upload screen, confirm the name spot and functions.
+4. Contacts screen and manual add.
+5. Names screen: cleaning, duplicates, editing, optional Gujarati/Hindi letters.
+6. Functions and per-guest blanks screen.
+7. Message screen in three languages.
+8. Final list and sending flow.
+9. Tests, and a guide to install the pilot APK on relatives' phones.
 
-### 8. Message templates
-- [x] Ready-made templates in English, Hindi and Gujarati
-- [x] Per-group versions, placeholders and a live preview per household
+## Needed from you
 
-### 9. Invitation page and RSVP
-- [x] Private link per household, in the household's language
-- [x] Invited functions only; RSVP per function with adults and children
-- [x] Calendar file (.ics); Open Graph card preview; "message the family" button
-
-### 10. Review and approval
-- [x] Checklist, problems with links to fix them, and a frozen message per household
-- [x] Re-approval updates unsent households only
-
-### 11. Guided send queue
-- [x] Open WhatsApp (app or Web) with the message typed in; auto-advance on return
-- [x] Skip, Not on WhatsApp, Mark as sent, Undo; resume on any device; break reminder every 50
-
-### 12. RSVP dashboard
-- [x] Headcount per function; host can record phone replies; CSV and Excel export
-
-### 13. Privacy
-- [x] Masked numbers, delete event, daily auto-delete 30 days after the last function
-
-### 14. Testing and pilot readiness
-- [x] Unit tests: phone handling, name rules, text fitting, import parsers, messages, calendar, clean-up
-- [x] Browser check of the full flow on a test wedding
-- [x] Deploy guide for the pilot ([DEPLOY.md](DEPLOY.md))
-- [ ] Real-phone check: WhatsApp link preview on Android and iPhone (see DEPLOY.md)
-- [ ] Native speaker review of the Hindi and Gujarati text
+- An Android phone with WhatsApp, to test steps 2 and 8 (install the APK or connect with USB debugging).
+- An Anthropic API key at step 3, which you'll paste into Vercel yourself.
