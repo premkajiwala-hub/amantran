@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Amantran</string>
+    <string name="title_activity_main">Amantran</string>
+    <string name="package_name">com.amantran.app</string>
+    <string name="custom_url_scheme">com.amantran.app</string>
+</resources>
