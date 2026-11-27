@@ -8,6 +8,7 @@ import { NUMBER_STATUS_LABELS, SENDABLE } from "@/lib/phone";
 export type GuestRow = {
   id: string;
   rawName: string;
+  inviteToken: string;
   groupName: string | null;
   phoneId: string | null;
   masked: string;
@@ -105,6 +106,7 @@ export function GuestTable({
               <th className="p-2">Contact name</th>
               <th className="p-2">Number</th>
               <th className="p-2">Group</th>
+              <th className="p-2">Invitation</th>
             </tr>
           </thead>
           <tbody>
@@ -128,11 +130,21 @@ export function GuestTable({
                   <NumberCell row={r} updatePhone={updatePhone} />
                 </td>
                 <td className="p-2 text-muted">{r.groupName ?? "—"}</td>
+                <td className="p-2">
+                  <a
+                    href={`/i/${r.inviteToken}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-maroon hover:underline"
+                  >
+                    Open
+                  </a>
+                </td>
               </tr>
             ))}
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={4} className="p-4 text-center text-muted">
+                <td colSpan={5} className="p-4 text-center text-muted">
                   Nothing to show.
                 </td>
               </tr>

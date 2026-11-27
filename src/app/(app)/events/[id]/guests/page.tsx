@@ -30,6 +30,7 @@ export default async function GuestsPage({ params }: PageProps<"/events/[id]/gue
       .select({
         id: households.id,
         rawName: households.rawName,
+        inviteToken: households.inviteToken,
         groupName: guestGroups.name,
         phoneId: phoneNumbers.id,
         masked: phoneNumbers.masked,
