@@ -116,14 +116,13 @@ object ProjectLogic {
     fun personsFor(project: Project, guest: Guest): String? =
         guest.persons ?: project.group(guest.groupId)?.persons?.takeIf { it.isNotBlank() }
 
-    /** The guest's name for a message in [lang]: in Gujarati or Hindi letters when the host has them. */
+    /**
+     * The guest's name for a message in [lang]. In Gujarati or Hindi it's the spelling the host
+     * typed for them, else their name spelled in those letters by sound (never translated).
+     */
     fun nameIn(guest: Guest, lang: Lang): String =
-        if (lang == Lang.EN) guest.name else guest.nativeNames[lang]?.takeIf { it.isNotBlank() } ?: guest.name
-
-    /** Guests whose name would appear in English letters in a message in [lang]. */
-    fun namesMissingScript(project: Project, lang: Lang = project.message.language): List<Guest> =
-        if (lang == Lang.EN) emptyList()
-        else project.guests.filter { MessageTranslate.needsScript(nameIn(it, lang), lang) }
+        if (lang == Lang.EN) guest.name
+        else guest.nativeNames[lang]?.takeIf { it.isNotBlank() } ?: Translit.toScript(guest.name, lang)
 
     fun messageVars(project: Project, guest: Guest): Map<String, String> {
         val lang = project.message.language

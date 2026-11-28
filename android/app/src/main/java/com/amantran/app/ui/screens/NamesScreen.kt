@@ -195,11 +195,13 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                 )
                 OutlinedTextField(
                     value = nameGu, onValueChange = { nameGu = it },
+                    placeholder = { Text(com.amantran.app.logic.Translit.toScript(name, Lang.GU)) },
                     label = { Text(t("Name in ગુજરાતી (for Gujarati messages)", "ગુજરાતી में नाम (गुजराती संदेश के लिए)", "ગુજરાતીમાં નામ (ગુજરાતી સંદેશ માટે)")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = nameHi, onValueChange = { nameHi = it },
+                    placeholder = { Text(com.amantran.app.logic.Translit.toScript(name, Lang.HI)) },
                     label = { Text(t("Name in हिन्दी (for Hindi messages)", "हिन्दी में नाम (हिन्दी संदेश के लिए)", "હિન્દીમાં નામ (હિન્દી સંદેશ માટે)")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )

@@ -69,7 +69,6 @@ fun MessageScreen(vm: AppController, project: Project) {
     val edits by vm.edits.collectAsStateWithLifecycle()
     var switchTo by remember { mutableStateOf<Pair<Lang, Boolean>?>(null) }
     var translateTo by remember { mutableStateOf<Lang?>(null) }
-    val missingNames = ProjectLogic.namesMissingScript(project).size
     val sampleGuest = project.guests.firstOrNull() ?: ProjectLogic.sampleGuest(project)
 
     fun loadTemplate(lang: Lang, simple: Boolean) {
@@ -104,12 +103,6 @@ fun MessageScreen(vm: AppController, project: Project) {
                 OutlinedButton(onClick = { if (project.message.edited) switchTo = project.message.language to true else loadTemplate(project.message.language, true) }) {
                     Text(t("Simple (name only)", "सरल (सिर्फ़ नाम)", "સાદો (ફક્ત નામ)"))
                 }
-            }
-            if (missingNames > 0) {
-                val lang = project.message.language
-                Banner(t("$missingNames guest names are still in English letters, so they'd show in English inside this ${lang.english} message.", "$missingNames मेहमानों के नाम अभी अंग्रेज़ी अक्षरों में हैं, इसलिए इस ${lang.native} संदेश में अंग्रेज़ी में दिखेंगे।", "$missingNames મહેમાનોનાં નામ હજી અંગ્રેજી અક્ષરોમાં છે, એટલે આ ${lang.native} સંદેશમાં અંગ્રેજીમાં દેખાશે."), tone = Tone.WARNING)
-                Button(onClick = { vm.convertNames(lang, onlyMissing = true) }) { Text(t("Write names in ${lang.native}", "नाम ${lang.native} में लिखें", "નામ ${lang.native} માં લખો")) }
-                Text(t("Free, on this phone. Check the names afterwards on the Names step.", "मुफ़्त, इसी फ़ोन पर। बाद में नाम चरण में नाम जाँच लें।", "મફત, આ જ ફોન પર. પછી નામ પગલામાં નામ તપાસી લો."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -150,7 +143,6 @@ fun MessageScreen(vm: AppController, project: Project) {
                     TextButton(onClick = {
                         translateTo = null
                         loadTemplate(lang, simple = false)
-                        if (ProjectLogic.namesMissingScript(project, lang).isNotEmpty()) vm.convertNames(lang, onlyMissing = true)
                     }) { Text(t("Ready-made", "तैयार वाला", "તૈયાર")) }
                 }
             },

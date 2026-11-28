@@ -11,6 +11,7 @@ import com.amantran.app.logic.Names
 import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
+import com.amantran.app.logic.Translit
 import com.amantran.app.logic.WaFormat
 import com.amantran.app.logic.MessageTranslate
 import com.amantran.app.model.CardInfo
@@ -391,15 +392,30 @@ class MessageLanguageTest {
         val p = ProjectLogic.newProject()
         val g = ProjectLogic.makeGuest("Bharat Bhai Kajiwala", "9876543210", true, GuestSource.MANUAL, p)
         val gu = p.copy(message = p.message.copy(language = Lang.GU), guests = listOf(g))
-        assertEquals(1, ProjectLogic.namesMissingScript(gu).size)
+        // Without a typed spelling, the name is spelled by sound in the message's letters.
+        assertEquals("ભરતભાઈ કાજીવાલા", ProjectLogic.messageVars(gu, g)["name"])
         val written = g.copy(nativeNames = mapOf(Lang.GU to "ભરતભાઈ કાજીવાળા"))
         val gu2 = gu.copy(guests = listOf(written))
         assertEquals("ભરતભાઈ કાજીવાળા", ProjectLogic.messageVars(gu2, written)["name"])
-        assertTrue(ProjectLogic.namesMissingScript(gu2).isEmpty())
         assertEquals("Bharatbhai Kajiwala", ProjectLogic.messageVars(p.copy(guests = listOf(written)), written)["name"])
         assertEquals(Lang.GU, MessageTranslate.scriptOf("પ્રિય {name}"))
         assertEquals(Lang.HI, MessageTranslate.scriptOf("प्रिय"))
         val back = ProjectJson.fromJson(ProjectJson.toJson(gu2))
         assertEquals(written.nativeNames, back.guests.single().nativeNames)
+    }
+
+    @Test
+    fun namesAreSpelledBySoundNotTranslated() {
+        assertEquals("दाद", Translit.toScript("Dad", Lang.HI))
+        assertEquals("राज शाह", Translit.toScript("Raj Shah", Lang.HI))
+        assertEquals("પ્રેમ કાજીવાલા", Translit.toScript("Prem Kajiwala", Lang.GU))
+        assertEquals("नेहा", Translit.toScript("Neha", Lang.HI))
+        assertEquals("संजय", Translit.toScript("Sanjay", Lang.HI))
+        assertEquals("श्याम", Translit.toScript("Shyam", Lang.HI))
+        assertEquals("पार्थ", Translit.toScript("Parth", Lang.HI))
+        assertEquals("ભરતભાઈ", Translit.toScript("Bharatbhai", Lang.GU))
+        assertEquals("રીટા & પાર્થ", Translit.toScript("Rita & Parth", Lang.GU))
+        assertEquals("Dad", Translit.toScript("Dad", Lang.EN))
+        assertEquals("ભાઈ", Translit.toScript("ભાઈ", Lang.GU))
     }
 }

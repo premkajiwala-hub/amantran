@@ -65,6 +65,10 @@ class SettingsStore(context: Context) {
         set(value) = prefs.edit().putBoolean("onboarded", value).apply()
 
     /** True once the host has seen the first-time tip for placing the name. */
+    var namesSpelled: Boolean
+        get() = prefs.getBoolean("namesSpelled", false)
+        set(value) = prefs.edit().putBoolean("namesSpelled", value).apply()
+
     var seenPlacerTip: Boolean
         get() = prefs.getBoolean("seenPlacerTip", false)
         set(value) = prefs.edit().putBoolean("seenPlacerTip", value).apply()

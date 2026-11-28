@@ -140,7 +140,15 @@ class AppController(private val app: Application) {
         viewModelScope.launch {
             val (p, preview) = withContext(Dispatchers.IO) { store.load() to CardLoader.loadPreview(store.cardFile) }
             // A card record without its picture (e.g. storage cleared) means choosing the card again.
-            _project.value = if (p.card != null && preview == null) p.copy(card = null, step = Step.CARD) else p
+            var loaded = if (p.card != null && preview == null) p.copy(card = null, step = Step.CARD) else p
+            // Names written by the old translator could be translated by meaning ("Dad" as "पिता");
+            // drop them once so every name is spelled by sound instead.
+            if (!settings.namesSpelled) {
+                loaded = loaded.copy(guests = loaded.guests.map { it.copy(nativeNames = emptyMap()) })
+                settings.namesSpelled = true
+                store.save(loaded)
+            }
+            _project.value = loaded
             _preview.value = preview
             if (!settings.onboarded) _overlay.value = Overlay.WELCOME
             _loaded.value = true
@@ -452,37 +460,6 @@ class AppController(private val app: Application) {
      * Writes every guest's name in Gujarati or Hindi letters with the free on-phone translator, for
      * messages in that language. Names the host already wrote in that script are kept.
      */
-    fun convertNames(target: Lang, onlyMissing: Boolean = false) {
-        if (target == Lang.EN) return
-        val todo = _project.value.guests.filter { g ->
-            val current = g.nativeNames[target]
-            !(onlyMissing && current != null) && MessageTranslate.needsScript(g.name, target)
-        }
-        if (todo.isEmpty()) {
-            message(t("All names are already in ${target.native}.", "सारे नाम पहले से ${target.native} में हैं।", "બધાં નામ પહેલેથી ${target.native} માં છે."))
-            return
-        }
-        viewModelScope.launch {
-            _busy.value = t("Writing ${todo.size} names in ${target.native}… The first time, this downloads the language (about 30 MB).", "${todo.size} नाम ${target.native} में लिख रहे हैं… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "${todo.size} નામ ${target.native} માં લખીએ છીએ… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
-            try {
-                val out = OnDeviceTranslator.translate(todo.map { it.name }, Lang.EN, target)
-                val byId = todo.indices.associate { todo[it].id to out[it].trim() }
-                update { p -> p.copy(guests = p.guests.map { g -> byId[g.id]?.let { g.copy(nativeNames = g.nativeNames + (target to it)) } ?: g }) }
-                bumpEdits()
-                message(t("${todo.size} names written in ${target.native}. Check them on the Names step.", "${todo.size} नाम ${target.native} में लिखे। नाम चरण में जाँच लें।", "${todo.size} નામ ${target.native} માં લખ્યાં. નામ પગલામાં તપાસી લો."), t("Undo", "वापस लें", "પાછું લો")) { clearNativeNames(target, todo.map { it.id }.toSet()) }
-            } catch (e: Exception) {
-                message(t("Couldn't write the names in ${target.english}. Check the internet for the first download and try again.", "नाम ${target.native} में नहीं लिख पाए। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "નામ ${target.native} માં લખી ન શકાયાં. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો."))
-            } finally {
-                _busy.value = null
-            }
-        }
-    }
-
-    fun clearNativeNames(target: Lang, ids: Set<String>? = null) {
-        update { p -> p.copy(guests = p.guests.map { g -> if (ids == null || g.id in ids) g.copy(nativeNames = g.nativeNames - target) else g }) }
-        bumpEdits()
-    }
-
     /** Old builds wrote converted names over the English ones; this puts the English back. */
     fun restoreLatinNames() {
         update { p -> p.copy(guests = p.guests.map { g -> g.latinName?.let { g.copy(name = it, latinName = null) } ?: g }) }
@@ -517,7 +494,6 @@ class AppController(private val app: Application) {
                     update { p -> p.copy(message = p0.message, tagValues = p0.tagValues) }
                     bumpEdits()
                 }
-                if (ProjectLogic.namesMissingScript(_project.value, target).isNotEmpty()) convertNames(target, onlyMissing = true)
             } catch (e: Exception) {
                 message(t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો."))
             } finally {
