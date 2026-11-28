@@ -1,5 +1,7 @@
 package com.amantran.app.ui
 
+import com.amantran.app.model.t
+
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
@@ -96,7 +98,7 @@ class AppController(private val app: Application) {
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
-    /** Text for the "please wait" dialog; null when nothing is running. */
+    /** Text for the t("please wait", "कृपया रुकें", "કૃપા કરી રાહ જુઓ") dialog; null when nothing is running. */
     private val _busy = MutableStateFlow<String?>(null)
     val busy: StateFlow<String?> = _busy.asStateFlow()
 
@@ -198,7 +200,7 @@ class AppController(private val app: Application) {
             _project.value = ProjectLogic.newProject()
             bumpEdits()
             _overlay.value = null
-            message("Started a new invitation list.")
+            message(t("Started a new invitation list.", "नई निमंत्रण सूची शुरू की।", "નવી આમંત્રણ યાદી શરૂ કરી."))
         }
     }
 
@@ -206,7 +208,7 @@ class AppController(private val app: Application) {
 
     fun pickCard(uri: Uri) {
         viewModelScope.launch {
-            _busy.value = "Opening your card…"
+            _busy.value = t("Opening your card…", "आपका कार्ड खुल रहा है…", "તમારું કાર્ડ ખૂલે છે…")
             try {
                 val name = withContext(Dispatchers.IO) { CardLoader.displayName(context, uri) }
                 val isPdf = withContext(Dispatchers.IO) { CardLoader.isPdf(context, uri) }
@@ -224,11 +226,11 @@ class AppController(private val app: Application) {
                     saveCard(withContext(Dispatchers.IO) { CardLoader.decodeImage(context, uri) }, name)
                 }
             } catch (e: CardLoadException) {
-                message(e.message ?: "Couldn't open this file.")
+                message(e.message ?: t("Couldn't open this file.", "यह फ़ाइल नहीं खुली।", "આ ફાઇલ ન ખૂલી."))
             } catch (e: OutOfMemoryError) {
-                message("This file is too big to open. Try a smaller photo or PDF.")
+                message(t("This file is too big to open. Try a smaller photo or PDF.", "यह फ़ाइल बहुत बड़ी है। छोटी फ़ोटो या PDF आज़माएँ।", "આ ફાઇલ બહુ મોટી છે. નાનો ફોટો કે PDF અજમાવો."))
             } catch (e: Exception) {
-                message("Couldn't open this file. Try a JPG, PNG or PDF.")
+                message(t("Couldn't open this file. Try a JPG, PNG or PDF.", "यह फ़ाइल नहीं खुली। JPG, PNG या PDF आज़माएँ।", "આ ફાઇલ ન ખૂલી. JPG, PNG કે PDF અજમાવો."))
             } finally {
                 _busy.value = null
             }
@@ -240,13 +242,13 @@ class AppController(private val app: Application) {
         _pdfChoice.value = null
         if (index == null) return
         viewModelScope.launch {
-            _busy.value = "Opening page ${index + 1}…"
+            _busy.value = t("Opening page ${index + 1}…", "पेज ${index + 1} खुल रहा है…", "પેજ ${index + 1} ખૂલે છે…")
             try {
                 saveCard(withContext(Dispatchers.IO) { CardLoader.renderPdfPage(context, choice.uri, index) }, "${choice.fileName} · page ${index + 1}")
             } catch (e: CardLoadException) {
-                message(e.message ?: "Couldn't open this page.")
+                message(e.message ?: t("Couldn't open this page.", "यह पेज नहीं खुला।", "આ પેજ ન ખૂલ્યું."))
             } catch (e: Exception) {
-                message("Couldn't open this page.")
+                message(t("Couldn't open this page.", "यह पेज नहीं खुला।", "આ પેજ ન ખૂલ્યું."))
             } finally {
                 _busy.value = null
             }
@@ -272,9 +274,9 @@ class AppController(private val app: Application) {
         }
         if (firstCard) {
             _overlay.value = Overlay.PLACE_NAME
-            message("Drag the name to where it goes on your card.")
+            message(t("Drag the name to where it goes on your card.", "नाम को खींचकर कार्ड पर सही जगह रखें।", "નામને ખેંચીને કાર્ડ પર સાચી જગ્યાએ મૂકો."))
         } else {
-            message("Card changed. The name kept its place; check it with Place name.")
+            message(t("Card changed. The name kept its place; check it with Place name.", "कार्ड बदला। नाम अपनी जगह पर है; नाम रखें से जाँच लें।", "કાર્ડ બદલાયું. નામ તેની જગ્યાએ છે; નામ મૂકો થી તપાસી લો."))
         }
     }
 
@@ -289,7 +291,7 @@ class AppController(private val app: Application) {
             val slot = name.copy(
                 id = id,
                 kind = kind,
-                label = label.ifBlank { if (kind == SlotKind.PERSONS) "Persons invited" else "Text" },
+                label = label.ifBlank { if (kind == SlotKind.PERSONS) t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિ") else t("Text", "टेक्स्ट", "લખાણ") },
                 y = (name.y + 0.06f).coerceAtMost(0.95f),
                 width = name.width * 0.6f,
                 size = name.size * 0.8f,
@@ -308,27 +310,27 @@ class AppController(private val app: Application) {
     fun readCardWithAi() {
         val card = _project.value.card ?: return
         viewModelScope.launch {
-            _busy.value = "Reading your card… this can take up to a minute."
+            _busy.value = t("Reading your card… this can take up to a minute.", "आपका कार्ड पढ़ रहे हैं… इसमें एक मिनट तक लग सकता है।", "તમારું કાર્ડ વાંચીએ છીએ… આમાં એક મિનિટ સુધી લાગી શકે.")
             try {
                 val reading = withContext(Dispatchers.IO) {
                     val bytes = store.cardFile.readBytes()
                     api.readCard(Base64.encodeToString(bytes, Base64.NO_WRAP), card.width, card.height)
                 }
                 if (!reading.isInvitation) {
-                    message("This doesn't look like an invitation card. You can still fill in the details by hand.")
+                    message(t("This doesn't look like an invitation card. You can still fill in the details by hand.", "यह निमंत्रण कार्ड नहीं लगता। आप जानकारी हाथ से भर सकते हैं।", "આ આમંત્રણ કાર્ડ નથી લાગતું. તમે વિગતો હાથે ભરી શકો."))
                     return@launch
                 }
                 update { ServerApi.applyReading(it, reading) }
                 bumpEdits()
                 _overlay.value = Overlay.PLACE_NAME
                 message(
-                    if (reading.nameBlankFound) "Found where the name goes. Check it and tap Done."
-                    else "Couldn't find a clear blank for the name, so it's a guess. Drag it into place.",
+                    if (reading.nameBlankFound) t("Found where the name goes. Check it and tap Done.", "नाम की जगह मिल गई। जाँचें और हो गया दबाएँ।", "નામની જગ્યા મળી ગઈ. તપાસો અને થઈ ગયું દબાવો.")
+                    else t("Couldn't find a clear blank for the name, so it's a guess. Drag it into place.", "नाम की साफ़ खाली जगह नहीं मिली, यह अंदाज़ा है। खींचकर सही जगह रखें।", "નામની સ્પષ્ટ ખાલી જગ્યા ન મળી, આ અંદાજ છે. ખેંચીને સાચી જગ્યાએ મૂકો."),
                 )
             } catch (e: ApiException) {
-                message(e.message ?: "Card reading failed.")
+                message(e.message ?: t("Card reading failed.", "कार्ड पढ़ना नहीं हो पाया।", "કાર્ડ વાંચી ન શકાયું."))
             } catch (e: Exception) {
-                message("Card reading failed. You can fill in the details by hand.")
+                message(t("Card reading failed. You can fill in the details by hand.", "कार्ड पढ़ना नहीं हो पाया। आप जानकारी हाथ से भर सकते हैं।", "કાર્ડ વાંચી ન શકાયું. તમે વિગતો હાથે ભરી શકો."))
             } finally {
                 _busy.value = null
             }
@@ -339,12 +341,12 @@ class AppController(private val app: Application) {
         settings.serverUrl = url
         settings.pilotCode = code
         viewModelScope.launch {
-            _busy.value = "Checking the server…"
+            _busy.value = t("Checking the server…", "सर्वर जाँच रहे हैं…", "સર્વર તપાસીએ છીએ…")
             try {
                 withContext(Dispatchers.IO) { api.ping() }
-                message("Connected. Card reading is ready.")
+                message(t("Connected. Card reading is ready.", "जुड़ गया। कार्ड पढ़ना तैयार है।", "જોડાઈ ગયું. કાર્ડ વાંચવાનું તૈયાર છે."))
             } catch (e: ApiException) {
-                message(e.message ?: "Couldn't connect.")
+                message(e.message ?: t("Couldn't connect.", "जुड़ नहीं पाया।", "જોડાઈ ન શકાયું."))
             } finally {
                 _busy.value = null
             }
@@ -367,9 +369,9 @@ class AppController(private val app: Application) {
                     ContactsState.Loaded(rows, result.whatsappInfoAvailable)
                 }
             } catch (e: SecurityException) {
-                ContactsState.Failed("Amantran needs permission to read your contacts.")
+                ContactsState.Failed(t("Amantran needs permission to read your contacts.", "Amantran को आपके कॉन्टैक्ट पढ़ने की अनुमति चाहिए।", "Amantran ને તમારા કોન્ટેક્ટ વાંચવાની પરવાનગી જોઈએ."))
             } catch (e: Exception) {
-                ContactsState.Failed("Couldn't read your contacts.")
+                ContactsState.Failed(t("Couldn't read your contacts.", "आपके कॉन्टैक्ट नहीं पढ़ पाए।", "તમારા કોન્ટેક્ટ વાંચી ન શકાયા."))
             }
         }
     }
@@ -399,7 +401,7 @@ class AppController(private val app: Application) {
 
     fun importFile(uri: Uri) {
         viewModelScope.launch {
-            _busy.value = "Reading the file…"
+            _busy.value = t("Reading the file…", "फ़ाइल पढ़ रहे हैं…", "ફાઇલ વાંચીએ છીએ…")
             try {
                 val rows = withContext(Dispatchers.IO) {
                     val name = CardLoader.displayName(context, uri).lowercase()
@@ -411,12 +413,12 @@ class AppController(private val app: Application) {
                     }
                 }
                 if (rows.isEmpty()) {
-                    message("No guests found in this file.")
+                    message(t("No guests found in this file.", "इस फ़ाइल में कोई मेहमान नहीं मिला।", "આ ફાઇલમાં કોઈ મહેમાન ન મળ્યા."))
                 } else {
                     reportAdded(addImportRows(rows))
                 }
             } catch (e: Exception) {
-                message("Couldn't read this file. Use a .vcf (contacts) or .csv file.")
+                message(t("Couldn't read this file. Use a .vcf (contacts) or .csv file.", "यह फ़ाइल नहीं पढ़ पाए। .vcf (कॉन्टैक्ट) या .csv फ़ाइल लें।", "આ ફાઇલ વાંચી ન શકાઈ. .vcf (કોન્ટેક્ટ) કે .csv ફાઇલ વાપરો."))
             } finally {
                 _busy.value = null
             }
@@ -424,8 +426,8 @@ class AppController(private val app: Application) {
     }
 
     fun reportAdded(r: AddResult) {
-        val parts = mutableListOf("Added ${r.added} guest${if (r.added == 1) "" else "s"}")
-        if (r.alreadyThere > 0) parts += "${r.alreadyThere} already in the list"
+        val parts = mutableListOf<String>(t("Added ${r.added}", "${r.added} जोड़े", "${r.added} ઉમેર્યા"))
+        if (r.alreadyThere > 0) parts += t("${r.alreadyThere} already in the list", "${r.alreadyThere} पहले से सूची में", "${r.alreadyThere} પહેલેથી યાદીમાં")
         message(parts.joinToString(" · "))
     }
 
@@ -438,7 +440,7 @@ class AppController(private val app: Application) {
         val index = before.guests.indexOfFirst { it.id == id }
         val guest = before.guests.getOrNull(index) ?: return
         update { p -> p.copy(guests = p.guests.filter { it.id != id }) }
-        message("Removed ${guest.name.ifBlank { guest.phone }}", "Undo") {
+        message(t("Removed ${guest.name.ifBlank { guest.phone }}", "${guest.name.ifBlank { guest.phone }} हटाया", "${guest.name.ifBlank { guest.phone }} કાઢ્યા"), t("Undo", "वापस लें", "પાછું લો")) {
             update { p ->
                 if (p.guests.any { it.id == id }) p
                 else p.copy(guests = p.guests.toMutableList().apply { add(index.coerceIn(0, size), guest) })
@@ -457,19 +459,19 @@ class AppController(private val app: Application) {
             !(onlyMissing && current != null) && MessageTranslate.needsScript(g.name, target)
         }
         if (todo.isEmpty()) {
-            message("All names are already in ${target.native}.")
+            message(t("All names are already in ${target.native}.", "सारे नाम पहले से ${target.native} में हैं।", "બધાં નામ પહેલેથી ${target.native} માં છે."))
             return
         }
         viewModelScope.launch {
-            _busy.value = "Writing ${todo.size} names in ${target.native}… The first time, this downloads the language (about 30 MB)."
+            _busy.value = t("Writing ${todo.size} names in ${target.native}… The first time, this downloads the language (about 30 MB).", "${todo.size} नाम ${target.native} में लिख रहे हैं… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "${todo.size} નામ ${target.native} માં લખીએ છીએ… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
             try {
                 val out = OnDeviceTranslator.translate(todo.map { it.name }, Lang.EN, target)
                 val byId = todo.indices.associate { todo[it].id to out[it].trim() }
                 update { p -> p.copy(guests = p.guests.map { g -> byId[g.id]?.let { g.copy(nativeNames = g.nativeNames + (target to it)) } ?: g }) }
                 bumpEdits()
-                message("${todo.size} names written in ${target.native}. Check them on the Names step.", "Undo") { clearNativeNames(target, todo.map { it.id }.toSet()) }
+                message(t("${todo.size} names written in ${target.native}. Check them on the Names step.", "${todo.size} नाम ${target.native} में लिखे। नाम चरण में जाँच लें।", "${todo.size} નામ ${target.native} માં લખ્યાં. નામ પગલામાં તપાસી લો."), t("Undo", "वापस लें", "પાછું લો")) { clearNativeNames(target, todo.map { it.id }.toSet()) }
             } catch (e: Exception) {
-                message("Couldn't write the names in ${target.english}. Check the internet for the first download and try again.")
+                message(t("Couldn't write the names in ${target.english}. Check the internet for the first download and try again.", "नाम ${target.native} में नहीं लिख पाए। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "નામ ${target.native} માં લખી ન શકાયાં. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો."))
             } finally {
                 _busy.value = null
             }
@@ -501,7 +503,7 @@ class AppController(private val app: Application) {
             return
         }
         viewModelScope.launch {
-            _busy.value = "Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB)."
+            _busy.value = t("Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB).", "आपके संदेश का ${target.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "તમારા સંદેશનો ${target.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
             try {
                 val pieces = MessageTranslate.pieces(body)
                 val words = pieces.filter { it.translate }.map { it.text }
@@ -511,13 +513,13 @@ class AppController(private val app: Application) {
                 val newValues = values.keys.zip(out.drop(words.size)).toMap()
                 update { p -> p.copy(message = p.message.copy(language = target, body = newBody, edited = true), tagValues = p.tagValues + newValues) }
                 bumpEdits()
-                message("Message translated to ${target.native}. Please read it once and fix any words.", "Undo") {
+                message(t("Message translated to ${target.native}. Please read it once and fix any words.", "संदेश का ${target.native} में अनुवाद हुआ। एक बार पढ़कर कोई शब्द ठीक कर लें।", "સંદેશનો ${target.native} માં અનુવાદ થયો. એક વાર વાંચીને કોઈ શબ્દ સુધારી લો."), t("Undo", "वापस लें", "પાછું લો")) {
                     update { p -> p.copy(message = p0.message, tagValues = p0.tagValues) }
                     bumpEdits()
                 }
                 if (ProjectLogic.namesMissingScript(_project.value, target).isNotEmpty()) convertNames(target, onlyMissing = true)
             } catch (e: Exception) {
-                message("Couldn't translate. Check the internet for the first download and try again.")
+                message(t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો."))
             } finally {
                 _busy.value = null
             }
@@ -539,10 +541,10 @@ class AppController(private val app: Application) {
 
     /** Draws one guest's card at full size and saves it for WhatsApp. */
     suspend fun prepareCard(guest: Guest): File? {
-        _busy.value = "Preparing ${guest.name.ifBlank { "the" }}'s card…"
+        _busy.value = t("Preparing ${guest.name.ifBlank { "the" }}'s card…", "${guest.name} का कार्ड तैयार हो रहा है…", "${guest.name} નું કાર્ડ તૈયાર થાય છે…")
         return try {
             val card = fullCardBitmap() ?: run {
-                message("The card picture is missing. Choose your card again on the Card step.")
+                message(t("The card picture is missing. Choose your card again on the Card step.", "कार्ड की तस्वीर नहीं मिली। कार्ड चरण में फिर से कार्ड चुनें।", "કાર્ડનો ફોટો મળતો નથી. કાર્ડ પગલામાં ફરીથી કાર્ડ પસંદ કરો."))
                 return null
             }
             val p = _project.value
@@ -555,10 +557,10 @@ class AppController(private val app: Application) {
                 }
             }
         } catch (e: OutOfMemoryError) {
-            message("Not enough memory to draw the card. Close other apps and try again.")
+            message(t("Not enough memory to draw the card. Close other apps and try again.", "कार्ड बनाने के लिए मेमोरी कम है। दूसरे ऐप बंद करके फिर कोशिश करें।", "કાર્ડ બનાવવા મેમરી ઓછી છે. બીજી એપ બંધ કરીને ફરી પ્રયત્ન કરો."))
             null
         } catch (e: Exception) {
-            message("Couldn't prepare the card.")
+            message(t("Couldn't prepare the card.", "कार्ड तैयार नहीं हो पाया।", "કાર્ડ તૈયાર ન થઈ શક્યું."))
             null
         } finally {
             _busy.value = null

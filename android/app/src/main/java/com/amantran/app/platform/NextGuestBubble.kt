@@ -1,5 +1,7 @@
 package com.amantran.app.platform
 
+import com.amantran.app.model.t
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -132,8 +134,8 @@ object NextGuestBubble {
             gravity = Gravity.CENTER_VERTICAL
         }
         val progress = when (state) {
-            is State.Waiting -> "${state.sent} of ${state.total} sent"
-            is State.Done -> "${state.sent} of ${state.total} sent"
+            is State.Waiting -> com.amantran.app.model.t("${state.sent} of ${state.total} sent", "${state.total} में से ${state.sent} भेजे", "${state.total} માંથી ${state.sent} મોકલ્યા")
+            is State.Done -> com.amantran.app.model.t("${state.sent} of ${state.total} sent", "${state.total} में से ${state.sent} भेजे", "${state.total} માંથી ${state.sent} મોકલ્યા")
             else -> ""
         }
         val title = TextView(app).apply {
@@ -155,7 +157,7 @@ object NextGuestBubble {
             setTextColor(light)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(app.dp(12f), app.dp(4f), app.dp(4f), app.dp(4f))
-            contentDescription = "Back to Amantran"
+            contentDescription = t("Back to Amantran", "Amantran पर वापस", "Amantran પર પાછા")
             setOnClickListener { actions.openApp() }
         }
         header.addView(close)
@@ -212,32 +214,32 @@ object NextGuestBubble {
 
         when (state) {
             is State.Waiting -> {
-                body.text = "Sent to ${state.name}?"
-                hint.text = "Tap Send in WhatsApp first, then confirm here."
-                outer.addView(app.button("✓  Sent · next guest", green, Color.WHITE) { actions.sent() }, full)
+                body.text = com.amantran.app.model.t("Sent to ${state.name}?", "${state.name} को भेजा?", "${state.name} ને મોકલ્યું?")
+                hint.text = t("Tap Send in WhatsApp first, then confirm here.", "पहले WhatsApp में Send दबाएँ, फिर यहाँ पक्का करें।", "પહેલાં WhatsApp માં Send દબાવો, પછી અહીં ખાતરી કરો.")
+                outer.addView(app.button(t("✓  Sent · next guest", "✓  भेजा · अगला मेहमान", "✓  મોકલ્યું · આગળનો મહેમાન"), green, Color.WHITE) { actions.sent() }, full)
                 val row = LinearLayout(app).apply {
                     orientation = LinearLayout.HORIZONTAL
                     setPadding(0, app.dp(8f), 0, 0)
                 }
                 val half = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                row.addView(app.button("Open again", muted, light) { actions.retry() }, half)
+                row.addView(app.button(t("Open again", "फिर खोलें", "ફરી ખોલો"), muted, light) { actions.retry() }, half)
                 row.addView(View(app), LinearLayout.LayoutParams(app.dp(8f), 1))
-                row.addView(app.button("Skip", muted, light) { actions.skip() }, half)
+                row.addView(app.button(t("Skip", "छोड़ें", "છોડો"), muted, light) { actions.skip() }, half)
                 outer.addView(row, full)
             }
             is State.Preparing -> {
-                body.text = "Opening ${state.name}…"
-                hint.text = "Drawing their card."
+                body.text = com.amantran.app.model.t("Opening ${state.name}…", "${state.name} खुल रहा है…", "${state.name} ખૂલે છે…")
+                hint.text = t("Drawing their card.", "उनका कार्ड बन रहा है।", "તેમનું કાર્ડ બને છે.")
             }
             is State.Done -> {
-                body.text = "All done 🎉"
-                hint.text = "Everyone you can send to has their card."
-                outer.addView(app.button("Back to Amantran", maroon, Color.WHITE) { actions.openApp() }, full)
+                body.text = t("All done 🎉", "सब हो गया 🎉", "બધું થઈ ગયું 🎉")
+                hint.text = t("Everyone you can send to has their card.", "जिन्हें भेज सकते थे, सबको कार्ड मिल गया।", "જેમને મોકલી શકાય તે બધાને કાર્ડ મળી ગયું.")
+                outer.addView(app.button(t("Back to Amantran", "Amantran पर वापस", "Amantran પર પાછા"), maroon, Color.WHITE) { actions.openApp() }, full)
             }
             is State.Error -> {
-                body.text = "Couldn't open WhatsApp"
+                body.text = t("Couldn't open WhatsApp", "WhatsApp नहीं खुला", "WhatsApp ન ખૂલ્યું")
                 hint.text = state.message
-                outer.addView(app.button("Back to Amantran", maroon, Color.WHITE) { actions.openApp() }, full)
+                outer.addView(app.button(t("Back to Amantran", "Amantran पर वापस", "Amantran પર પાછા"), maroon, Color.WHITE) { actions.openApp() }, full)
             }
         }
         return outer

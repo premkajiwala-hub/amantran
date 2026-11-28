@@ -1,5 +1,7 @@
 package com.amantran.app.ui.screens
 
+import com.amantran.app.model.t
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -64,14 +66,14 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
     var ownNumber by remember { mutableStateOf(vm.settings.ownNumber) }
     var confirmReset by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) vm.loadContacts() else vm.message("Contacts permission wasn't given.")
+        if (ok) vm.loadContacts() else vm.message(t("Contacts permission wasn't given.", "कॉन्टैक्ट की अनुमति नहीं मिली।", "કોન્ટેક્ટની પરવાનગી ન મળી."))
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text(t("Settings", "सेटिंग", "સેટિંગ"), fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back", "पीछे", "પાછળ")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -82,35 +84,45 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Section(title = "Check this phone", subtitle = "Do this once before sending to guests.") {
+            Section(title = t("App language", "ऐप की भाषा", "એપની ભાષા"), subtitle = t("Menus and help. Your message has its own language on the Message step.", "मेनू और मदद। आपके संदेश की भाषा संदेश चरण में अलग से चुनें।", "મેનુ અને મદદ. તમારા સંદેશની ભાષા સંદેશ પગલામાં અલગથી પસંદ કરો.")) {
+                AppLanguagePicker(vm)
+            }
+
+            Section(title = t("Help & guide", "मदद और गाइड", "મદદ અને ગાઇડ")) {
+                OutlinedButton(onClick = { vm.openOverlay(com.amantran.app.ui.Overlay.HELP) }, modifier = Modifier.fillMaxWidth()) { Text(t("How Amantran works", "Amantran कैसे काम करता है", "Amantran કેવી રીતે કામ કરે છે")) }
+                OutlinedButton(onClick = { vm.openOverlay(com.amantran.app.ui.Overlay.GUIDE) }, modifier = Modifier.fillMaxWidth()) { Text(t("What happens in WhatsApp", "WhatsApp में क्या होता है", "WhatsApp માં શું થાય છે")) }
+                OutlinedButton(onClick = { vm.openOverlay(com.amantran.app.ui.Overlay.WELCOME) }, modifier = Modifier.fillMaxWidth()) { Text(t("Replay the welcome tour", "स्वागत टूर फिर देखें", "સ્વાગત ટૂર ફરી જુઓ")) }
+            }
+
+            Section(title = t("Check this phone", "यह फ़ोन जाँचें", "આ ફોન તપાસો"), subtitle = t("Do this once before sending to guests.", "मेहमानों को भेजने से पहले एक बार कर लें।", "મહેમાનોને મોકલતાં પહેલાં એક વાર કરી લો.")) {
                 Text(
                     when {
-                        installed.isEmpty() -> "✗ WhatsApp isn't installed."
-                        installed.size == 2 -> "✓ WhatsApp and WhatsApp Business are installed."
-                        installed.first() == Project.WHATSAPP -> "✓ WhatsApp is installed."
-                        else -> "✓ WhatsApp Business is installed."
+                        installed.isEmpty() -> t("✗ WhatsApp isn't installed.", "✗ WhatsApp इंस्टॉल नहीं है।", "✗ WhatsApp ઇન્સ્ટોલ નથી.")
+                        installed.size == 2 -> t("✓ WhatsApp and WhatsApp Business are installed.", "✓ WhatsApp और WhatsApp Business इंस्टॉल हैं।", "✓ WhatsApp અને WhatsApp Business ઇન્સ્ટોલ છે.")
+                        installed.first() == Project.WHATSAPP -> t("✓ WhatsApp is installed.", "✓ WhatsApp इंस्टॉल है।", "✓ WhatsApp ઇન્સ્ટોલ છે.")
+                        else -> t("✓ WhatsApp Business is installed.", "✓ WhatsApp Business इंस्टॉल है।", "✓ WhatsApp Business ઇન્સ્ટોલ છે.")
                     },
                 )
                 val c = contacts
                 Text(
                     when (c) {
-                        is ContactsState.Loaded -> "✓ Read ${c.rows.size} contacts" +
-                            if (c.whatsappInfoAvailable) ", ${c.rows.count { it.whatsapp }} on WhatsApp." else ". This phone doesn't show who's on WhatsApp; that's fine."
+                        is ContactsState.Loaded -> t("✓ Read ${c.rows.size} contacts", "✓ ${c.rows.size} कॉन्टैक्ट पढ़े", "✓ ${c.rows.size} કોન્ટેક્ટ વાંચ્યા") +
+                            if (c.whatsappInfoAvailable) t(", ${c.rows.count { it.whatsapp }} on WhatsApp.", ", ${c.rows.count { it.whatsapp }} WhatsApp पर।", ", ${c.rows.count { it.whatsapp }} WhatsApp પર.") else t(". This phone doesn't show who's on WhatsApp; that's fine.", "। यह फ़ोन नहीं बताता कि कौन WhatsApp पर है; कोई बात नहीं।", ". આ ફોન બતાવતો નથી કે કોણ WhatsApp પર છે; વાંધો નહીં.")
                         is ContactsState.Failed -> "✗ ${c.message}"
-                        ContactsState.Loading -> "Reading contacts…"
-                        ContactsState.Idle -> "Contacts not checked yet."
+                        ContactsState.Loading -> t("Reading contacts…", "कॉन्टैक्ट पढ़ रहे हैं…", "કોન્ટેક્ટ વાંચીએ છીએ…")
+                        ContactsState.Idle -> t("Contacts not checked yet.", "कॉन्टैक्ट अभी जाँचे नहीं।", "કોન્ટેક્ટ હજી તપાસ્યા નથી.")
                     },
                 )
                 OutlinedButton(onClick = {
                     val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                     if (ok) vm.loadContacts() else permission.launch(Manifest.permission.READ_CONTACTS)
-                }) { Text("Check contacts") }
+                }) { Text(t("Check contacts", "कॉन्टैक्ट जाँचें", "કોન્ટેક્ટ તપાસો")) }
 
-                Text("Send a test card to yourself", style = MaterialTheme.typography.labelLarge)
+                Text(t("Send a test card to yourself", "खुद को एक टेस्ट कार्ड भेजें", "પોતાને એક ટેસ્ટ કાર્ડ મોકલો"), style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = ownNumber,
                     onValueChange = { ownNumber = it },
-                    label = { Text("Your WhatsApp number") },
+                    label = { Text(t("Your WhatsApp number", "आपका WhatsApp नंबर", "તમારો WhatsApp નંબર")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth(),
@@ -123,14 +135,14 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
                             if (r is WhatsApp.Result.Failed) vm.message(r.message)
                         }
                     },
-                ) { Text("Send test card") }
+                ) { Text(t("Send test card", "टेस्ट कार्ड भेजें", "ટેસ્ટ કાર્ડ મોકલો")) }
                 if (project.card == null) {
-                    Text("Choose your card first to send a test.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Choose your card first to send a test.", "टेस्ट भेजने के लिए पहले अपना कार्ड चुनें।", "ટેસ્ટ મોકલવા પહેલાં તમારું કાર્ડ પસંદ કરો."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
             if (installed.size > 1) {
-                Section(title = "WhatsApp to send with") {
+                Section(title = t("WhatsApp to send with", "किस WhatsApp से भेजें", "કયા WhatsApp થી મોકલવું")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = project.whatsappPackage == Project.WHATSAPP, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP) } }, label = { Text("WhatsApp") })
                         FilterChip(selected = project.whatsappPackage == Project.WHATSAPP_BUSINESS, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP_BUSINESS) } }, label = { Text("WhatsApp Business") })
@@ -139,13 +151,13 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
             }
 
             Section(
-                title = "Card reading with AI (optional)",
-                subtitle = "Reads the couple, functions and dates from your card and finds the name blank. Needs your own Amantran server. Without it, place the name and type the details by hand.",
+                title = t("Card reading with AI (optional)", "AI से कार्ड पढ़ना (वैकल्पिक)", "AI થી કાર્ડ વાંચવું (વૈકલ્પિક)"),
+                subtitle = t("Reads the couple, functions and dates from your card and finds the name blank. Needs your own Amantran server. Without it, place the name and type the details by hand.", "आपके कार्ड से जोड़े, समारोह और तारीखें पढ़ता है और नाम की खाली जगह ढूँढता है। इसके लिए अपना Amantran सर्वर चाहिए। इसके बिना नाम खुद रखें और जानकारी हाथ से लिखें।", "તમારા કાર્ડમાંથી જોડી, પ્રસંગો અને તારીખો વાંચે છે અને નામની ખાલી જગ્યા શોધે છે. તેના માટે પોતાનું Amantran સર્વર જોઈએ. તેના વિના નામ જાતે મૂકો અને વિગતો હાથે લખો."),
             ) {
                 OutlinedTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it },
-                    label = { Text("Server address") },
+                    label = { Text(t("Server address", "सर्वर पता", "સર્વર સરનામું")) },
                     placeholder = { Text("https://amantran-xyz.vercel.app") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -154,31 +166,31 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
                 OutlinedTextField(
                     value = pilotCode,
                     onValueChange = { pilotCode = it },
-                    label = { Text("Pilot code") },
+                    label = { Text(t("Pilot code", "पायलट कोड", "પાયલટ કોડ")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.testServer(serverUrl, pilotCode) }, enabled = serverUrl.isNotBlank()) { Text("Save and test") }
+                    Button(onClick = { vm.testServer(serverUrl, pilotCode) }, enabled = serverUrl.isNotBlank()) { Text(t("Save and test", "सहेजें और जाँचें", "સાચવો અને તપાસો")) }
                     if (vm.settings.serverConfigured) {
                         TextButton(onClick = {
                             serverUrl = ""
                             pilotCode = ""
                             vm.settings.serverUrl = ""
                             vm.settings.pilotCode = ""
-                            vm.message("Card reading turned off.")
-                        }) { Text("Turn off") }
+                            vm.message(t("Card reading turned off.", "कार्ड पढ़ना बंद किया।", "કાર્ડ વાંચવાનું બંધ કર્યું."))
+                        }) { Text(t("Turn off", "बंद करें", "બંધ કરો")) }
                     }
                 }
             }
 
-            Section(title = "Start over", subtitle = "Clears the card, guests and message on this phone.") {
-                OutlinedButton(onClick = { confirmReset = true }) { Text("Start a new list") }
+            Section(title = t("Start over", "फिर से शुरू करें", "ફરીથી શરૂ કરો"), subtitle = t("Clears the card, guests and message on this phone.", "इस फ़ोन से कार्ड, मेहमान और संदेश हटा देता है।", "આ ફોનમાંથી કાર્ડ, મહેમાનો અને સંદેશ કાઢી નાખે છે.")) {
+                OutlinedButton(onClick = { confirmReset = true }) { Text(t("Start a new list", "नई सूची शुरू करें", "નવી યાદી શરૂ કરો")) }
             }
 
             Text(
-                "Amantran ${BuildConfig.VERSION_NAME}. Card fonts from Google Fonts, under the SIL Open Font License.",
+                t("Amantran ${BuildConfig.VERSION_NAME}. Card fonts from Google Fonts, under the SIL Open Font License.", "Amantran ${BuildConfig.VERSION_NAME}। कार्ड के फ़ॉन्ट Google Fonts से, SIL Open Font License के तहत।", "Amantran ${BuildConfig.VERSION_NAME}. કાર્ડના ફૉન્ટ Google Fonts માંથી, SIL Open Font License હેઠળ."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -187,9 +199,9 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
 
     if (confirmReset) {
         ConfirmDialog(
-            title = "Start over?",
-            text = "Your card, guest list and message will be removed from this phone. This can't be undone.",
-            confirmLabel = "Start over",
+            title = t("Start over?", "फिर से शुरू करें?", "ફરીથી શરૂ કરવું?"),
+            text = t("Your card, guest list and message will be removed from this phone. This can't be undone.", "आपका कार्ड, मेहमानों की सूची और संदेश इस फ़ोन से हट जाएँगे। इसे वापस नहीं किया जा सकता।", "તમારું કાર્ડ, મહેમાનોની યાદી અને સંદેશ આ ફોનમાંથી નીકળી જશે. આ પાછું નહીં થાય."),
+            confirmLabel = t("Start over", "फिर से शुरू करें", "ફરીથી શરૂ કરો"),
             onConfirm = vm::startOver,
             onDismiss = { confirmReset = false },
         )

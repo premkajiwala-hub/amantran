@@ -1,5 +1,7 @@
 package com.amantran.app.ui.screens
 
+import com.amantran.app.model.t
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -118,16 +120,16 @@ fun SendScreen(vm: AppController, project: Project) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("$sent of ${guests.size} sent", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(t("$sent of ${guests.size} sent", "${guests.size} में से $sent भेजे", "${guests.size} માંથી $sent મોકલ્યા"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 LinearProgressIndicator(progress = { if (guests.isEmpty()) 0f else sent.toFloat() / guests.size }, modifier = Modifier.fillMaxWidth())
             }
         }
         if (installed.isEmpty()) {
-            item { Banner("WhatsApp isn't installed on this phone. Install it to send the cards.", tone = Tone.WARNING) }
+            item { Banner(t("WhatsApp isn't installed on this phone. Install it to send the cards.", "इस फ़ोन में WhatsApp नहीं है। कार्ड भेजने के लिए इसे इंस्टॉल करें।", "આ ફોનમાં WhatsApp નથી. કાર્ડ મોકલવા તેને ઇન્સ્ટોલ કરો."), tone = Tone.WARNING) }
         } else if (installed.size > 1) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Send with", style = MaterialTheme.typography.labelLarge)
+                    Text(t("Send with", "इससे भेजें", "આનાથી મોકલો"), style = MaterialTheme.typography.labelLarge)
                     FilterChip(selected = project.whatsappPackage == Project.WHATSAPP, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP) } }, label = { Text("WhatsApp") })
                     FilterChip(selected = project.whatsappPackage == Project.WHATSAPP_BUSINESS, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP_BUSINESS) } }, label = { Text("Business") })
                 }
@@ -136,14 +138,14 @@ fun SendScreen(vm: AppController, project: Project) {
         if (!bubbleAllowed && current != null) {
             item {
                 Section(
-                    title = "Send faster with the Next guest button",
-                    subtitle = "A small Amantran panel floats over WhatsApp: after you tap Send there, tap \"Sent · next guest\" and the next chat opens. No switching back each time.",
+                    title = t("Send faster with the Next guest button", "अगला मेहमान बटन से जल्दी भेजें", "આગળનો મહેમાન બટનથી ઝડપથી મોકલો"),
+                    subtitle = t("A small Amantran panel floats over WhatsApp: after you tap Send there, tap \"Sent · next guest\" and the next chat opens. No switching back each time.", "WhatsApp के ऊपर एक छोटा Amantran पैनल रहता है: वहाँ Send दबाने के बाद \"भेजा · अगला मेहमान\" दबाएँ और अगली चैट खुल जाएगी। हर बार वापस आने की ज़रूरत नहीं।", "WhatsApp ઉપર એક નાનું Amantran પેનલ રહે છે: ત્યાં Send દબાવ્યા પછી \"મોકલ્યું · આગળનો મહેમાન\" દબાવો અને આગળની ચેટ ખુલશે. દરેક વખતે પાછા આવવાની જરૂર નથી."),
                 ) {
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                    }) { Text("Allow \"Display over other apps\"") }
+                    }) { Text(t("Allow \"Display over other apps\"", "\"दूसरे ऐप के ऊपर दिखाएँ\" की अनुमति दें", "\"બીજી એપ ઉપર બતાવો\" ની પરવાનગી આપો")) }
                     Text(
-                        "Find Amantran in the list and switch it on, then come back. Without it, Amantran asks \"Did it send?\" each time you return.",
+                        t("Find Amantran in the list and switch it on, then come back. Without it, Amantran asks \"Did it send?\" each time you return.", "सूची में Amantran ढूँढकर चालू करें, फिर वापस आएँ। इसके बिना, हर बार लौटने पर Amantran पूछेगा \"क्या भेजा गया?\"", "યાદીમાં Amantran શોધીને ચાલુ કરો, પછી પાછા આવો. તેના વિના, દરેક વખતે પાછા આવતાં Amantran પૂછશે \"મોકલાયું?\""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -157,16 +159,16 @@ fun SendScreen(vm: AppController, project: Project) {
                 val blocked = guests.size - sendable.size
                 Banner(
                     when {
-                        guests.isEmpty() -> "No guests yet."
-                        sent == guests.size -> "All cards sent. Wonderful!"
-                        else -> "Everyone you can send to is done." +
-                            (if (skipped > 0) " $skipped skipped — tap one below to send it now." else "") +
-                            (if (blocked > 0) " $blocked need a fix on the Names step." else "")
+                        guests.isEmpty() -> t("No guests yet.", "अभी कोई मेहमान नहीं।", "હજી કોઈ મહેમાન નથી.")
+                        sent == guests.size -> t("All cards sent. Wonderful!", "सारे कार्ड भेज दिए। बहुत बढ़िया!", "બધાં કાર્ડ મોકલાઈ ગયાં. ખૂબ સરસ!")
+                        else -> t("Everyone you can send to is done.", "जिन्हें भेज सकते थे, सबको भेज दिया।", "જેમને મોકલી શકાય તે બધાને મોકલાઈ ગયું.") +
+                            (if (skipped > 0) t(" $skipped skipped — tap one below to send it now.", " $skipped छोड़े — अभी भेजने के लिए नीचे किसी पर टैप करें।", " $skipped છોડ્યા — હમણાં મોકલવા નીચે કોઈ પર ટૅપ કરો.") else "") +
+                            (if (blocked > 0) t(" $blocked need a fix on the Names step.", " $blocked को नाम चरण में ठीक करना है।", " $blocked ને નામ પગલામાં સુધારવાના છે.") else "")
                     },
                     tone = if (sent == guests.size && guests.isNotEmpty()) Tone.GOOD else Tone.INFO,
                 )
             } else {
-                Section(title = "Next: ${current.name}", subtitle = current.phone) {
+                Section(title = t("Next: ${current.name}", "अगला: ${current.name}", "આગળ: ${current.name}"), subtitle = current.phone) {
                     Button(
                         onClick = { open(current, direct = true) },
                         enabled = installed.isNotEmpty(),
@@ -174,36 +176,36 @@ fun SendScreen(vm: AppController, project: Project) {
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Send, null)
                         Spacer(Modifier.width(10.dp))
-                        Text("Send Message on WhatsApp")
+                        Text(t("Send Message on WhatsApp", "WhatsApp पर संदेश भेजें", "WhatsApp પર સંદેશ મોકલો"))
                     }
                     Text(
-                        if (bubbleAllowed) "WhatsApp opens their chat with the card and message ready. Tap Send there, then tap \"Sent · next guest\" on the Amantran panel."
-                        else "WhatsApp opens their chat with the card and message ready. Tap Send there, then come back and confirm.",
+                        if (bubbleAllowed) t("WhatsApp opens their chat with the card and message ready. Tap Send there, then tap \"Sent · next guest\" on the Amantran panel.", "WhatsApp में उनकी चैट कार्ड और संदेश के साथ खुलेगी। वहाँ Send दबाएँ, फिर Amantran पैनल पर \"भेजा · अगला मेहमान\" दबाएँ।", "WhatsApp માં તેમની ચેટ કાર્ડ અને સંદેશ સાથે ખુલશે. ત્યાં Send દબાવો, પછી Amantran પેનલ પર \"મોકલ્યું · આગળનો મહેમાન\" દબાવો.")
+                        else t("WhatsApp opens their chat with the card and message ready. Tap Send there, then come back and confirm.", "WhatsApp में उनकी चैट कार्ड और संदेश के साथ खुलेगी। वहाँ Send दबाएँ, फिर वापस आकर पक्का करें।", "WhatsApp માં તેમની ચેટ કાર્ડ અને સંદેશ સાથે ખુલશે. ત્યાં Send દબાવો, પછી પાછા આવીને ખાતરી કરો."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.SKIPPED); chosenId = null }, modifier = Modifier.weight(1f)) { Text("Skip") }
-                        OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.NOT_ON_WHATSAPP); chosenId = null }, modifier = Modifier.weight(1f)) { Text("Not on WhatsApp") }
+                        OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.SKIPPED); chosenId = null }, modifier = Modifier.weight(1f)) { Text(t("Skip", "छोड़ें", "છોડો")) }
+                        OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.NOT_ON_WHATSAPP); chosenId = null }, modifier = Modifier.weight(1f)) { Text(t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી")) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("What they'll get", style = MaterialTheme.typography.labelLarge)
-                        if (current.editedForThisGuest) Pill("Edited for this guest", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(t("What they'll get", "उन्हें क्या मिलेगा", "તેમને શું મળશે"), style = MaterialTheme.typography.labelLarge)
+                        if (current.editedForThisGuest) Pill(t("Edited for this guest", "इस मेहमान के लिए बदला", "આ મહેમાન માટે બદલ્યું"), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { editingId = current.id }) {
                             Icon(Icons.Filled.Edit, null, Modifier.padding(end = 6.dp))
-                            Text("Edit")
+                            Text(t("Edit", "बदलें", "બદલો"))
                         }
                     }
                     GuestPreview(vm, project, current)
                     TextButton(onClick = { open(current, direct = false) }, enabled = installed.isNotEmpty()) {
-                        Text("Chat didn't open? Pick the chat myself")
+                        Text(t("Chat didn't open? Pick the chat myself", "चैट नहीं खुली? चैट खुद चुनें", "ચેટ ન ખુલી? ચેટ જાતે પસંદ કરો"))
                     }
                 }
             }
         }
 
-        item { Text("All guests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp)) }
+        item { Text(t("All guests", "सभी मेहमान", "બધા મહેમાનો"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp)) }
         items(guests, key = { it.id }) { g ->
             SendRow(
                 g = g,
@@ -228,10 +230,10 @@ fun SendScreen(vm: AppController, project: Project) {
 fun ConfirmSentDialog(name: String, onAnswer: (Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
-        title = { Text("Did the card reach $name?") },
-        text = { Text("Only tap Yes if you pressed Send in WhatsApp. If you backed out, they stay on the list to send later.") },
-        confirmButton = { Button(onClick = { onAnswer(true) }) { Text("Yes, sent") } },
-        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("No, not sent") } },
+        title = { Text(t("Did the card reach $name?", "क्या कार्ड $name तक पहुँचा?", "શું કાર્ડ $name સુધી પહોંચ્યું?")) },
+        text = { Text(t("Only tap Yes if you pressed Send in WhatsApp. If you backed out, they stay on the list to send later.", "हाँ तभी दबाएँ जब आपने WhatsApp में Send दबाया हो। अगर वापस आ गए, तो वे बाद में भेजने के लिए सूची में रहेंगे।", "હા ત્યારે જ દબાવો જ્યારે તમે WhatsApp માં Send દબાવ્યું હોય. જો પાછા આવી ગયા, તો તેઓ પછી મોકલવા યાદીમાં રહેશે.")) },
+        confirmButton = { Button(onClick = { onAnswer(true) }) { Text(t("Yes, sent", "हाँ, भेजा", "હા, મોકલ્યું")) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(t("No, not sent", "नहीं, नहीं भेजा", "ના, નથી મોકલ્યું")) } },
     )
 }
 
@@ -280,11 +282,11 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
         val slot = base.copy(
             id = "own-" + System.currentTimeMillis(),
             kind = SlotKind.EXTRA,
-            label = "Text ${extras.size + 1}",
+            label = t("Text ${extras.size + 1}", "टेक्स्ट ${extras.size + 1}", "લખાણ ${extras.size + 1}"),
             y = (base.y + 0.07f).coerceAtMost(0.95f),
             size = base.size * 0.7f,
             maxLines = 2,
-            defaultValue = "Your text",
+            defaultValue = t("Your text", "आपका टेक्स्ट", "તમારું લખાણ"),
         )
         extras += slot
         selectedSlot = slot.id
@@ -294,19 +296,19 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Text("Edit for ${guest.name}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) }
+                    Text(t("Edit for ${guest.name}", "${guest.name} के लिए बदलें", "${guest.name} માટે બદલો"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Button(onClick = {
                         val g = edited()
                         vm.updateGuest(guest.id) {
                             it.copy(cardOverrides = g.cardOverrides, slotTweaks = g.slotTweaks, extraSlots = g.extraSlots, messageOverride = g.messageOverride)
                         }
                         onDismiss()
-                    }) { Text("Save") }
+                    }) { Text(t("Save", "सहेजें", "સાચવો")) }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Banner("Changes here are for ${guest.name} only. Your template and other guests stay the same.")
-                    Section(title = "Their card", subtitle = "Drag any text to move it, or tap where it should go. Add text for this guest only.") {
+                    Banner(t("Changes here are for ${guest.name} only. Your template and other guests stay the same.", "यहाँ के बदलाव सिर्फ़ ${guest.name} के लिए हैं। आपका मूल कार्ड और बाकी मेहमान वैसे ही रहेंगे।", "અહીંના ફેરફાર ફક્ત ${guest.name} માટે છે. તમારું મૂળ કાર્ડ અને બાકીના મહેમાનો એમ જ રહેશે."))
+                    Section(title = t("Their card", "उनका कार्ड", "તેમનું કાર્ડ"), subtitle = t("Drag any text to move it, or tap where it should go. Add text for this guest only.", "किसी भी टेक्स्ट को खींचकर हिलाएँ, या जहाँ चाहिए वहाँ टैप करें। सिर्फ़ इस मेहमान के लिए टेक्स्ट जोड़ें।", "કોઈ પણ લખાણ ખેંચીને ખસેડો, અથવા જ્યાં જોઈએ ત્યાં ટૅપ કરો. ફક્ત આ મહેમાન માટે લખાણ ઉમેરો.")) {
                         val current = edited().copy(extraSlots = extras.toList())
                         val bmp = preview
                         if (bmp != null) {
@@ -329,7 +331,7 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                             (project.slots + extras).forEach { s ->
                                 FilterChip(selected = s.id == selectedSlot, onClick = { selectedSlot = s.id }, label = { Text(s.label) })
                             }
-                            AssistChip(onClick = ::addText, label = { Text("Add text") }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
+                            AssistChip(onClick = ::addText, label = { Text(t("Add text", "टेक्स्ट जोड़ें", "લખાણ ઉમેરો")) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
                         }
                         selectedSlot?.let { id ->
                             val i = extraIndex(id)
@@ -337,23 +339,23 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                                 OutlinedTextField(
                                     value = extras[i].defaultValue,
                                     onValueChange = { v -> extraIndex(id).takeIf { it >= 0 }?.let { extras[it] = extras[it].copy(defaultValue = v) } },
-                                    label = { Text("Text on this card") },
-                                    placeholder = { Text("e.g. With love, Ramesh kaka") },
+                                    label = { Text(t("Text on this card", "इस कार्ड पर टेक्स्ट", "આ કાર્ડ પર લખાણ")) },
+                                    placeholder = { Text(t("e.g. With love, Ramesh kaka", "जैसे सप्रेम, रमेश काका", "જેમ કે સપ્રેમ, રમેશ કાકા")) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             } else {
                                 val state = slotTexts.getValue(id)
                                 val label = project.slots.firstOrNull { it.id == id }?.label.orEmpty()
-                                OutlinedTextField(value = state.value, onValueChange = { state.value = it }, label = { Text("$label on this card") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = state.value, onValueChange = { state.value = it }, label = { Text(t("$label on this card", "इस कार्ड पर $label", "આ કાર્ડ પર $label")) }, modifier = Modifier.fillMaxWidth())
                             }
                             place(id)?.let { t ->
-                                Text("Text size", style = MaterialTheme.typography.bodyMedium)
+                                Text(t("Text size", "टेक्स्ट का आकार", "લખાણનું કદ"), style = MaterialTheme.typography.bodyMedium)
                                 Slider(value = t.size.coerceIn(0.012f, 0.12f), onValueChange = { v -> setPlace(id, t.copy(size = v)) }, valueRange = 0.012f..0.12f)
-                                Text("Width of the box", style = MaterialTheme.typography.bodyMedium)
+                                Text(t("Width of the box", "बॉक्स की चौड़ाई", "બૉક્સની પહોળાઈ"), style = MaterialTheme.typography.bodyMedium)
                                 Slider(value = t.width.coerceIn(0.1f, 1f), onValueChange = { v -> setPlace(id, t.copy(width = v)) }, valueRange = 0.1f..1f)
                             }
                             if (i >= 0) {
-                                Text("Colour", style = MaterialTheme.typography.bodyMedium)
+                                Text(t("Colour", "रंग", "રંગ"), style = MaterialTheme.typography.bodyMedium)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     listOf(0xFF7A1626, 0xFF000000, 0xFFB8860B, 0xFF1F3A68, 0xFFFFFFFF).map { it.toInt() }.forEach { c ->
                                         Box(
@@ -366,7 +368,7 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                                 TextButton(onClick = {
                                     extras.removeAt(i)
                                     selectedSlot = project.nameSlot?.id ?: project.slots.firstOrNull()?.id
-                                }) { Text("Remove this text", color = MaterialTheme.colorScheme.error) }
+                                }) { Text(t("Remove this text", "यह टेक्स्ट हटाएँ", "આ લખાણ કાઢો"), color = MaterialTheme.colorScheme.error) }
                             }
                         }
                         OutlinedButton(onClick = {
@@ -374,13 +376,13 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                             extras.clear()
                             selectedSlot = project.nameSlot?.id ?: project.slots.firstOrNull()?.id
                             project.slots.forEach { s -> slotTexts.getValue(s.id).value = ProjectLogic.templateSlotText(project, s, guest) }
-                        }) { Text("Reset card to the template") }
+                        }) { Text(t("Reset card to the template", "कार्ड को मूल रूप पर लौटाएँ", "કાર્ડને મૂળ રૂપ પર પાછું લાવો")) }
                     }
-                    Section(title = "Their message") {
+                    Section(title = t("Their message", "उनका संदेश", "તેમનો સંદેશ")) {
                         FormattedMessageField(value = message, onChange = { message = it })
                         MessageBubble(message.text)
                         OutlinedButton(onClick = { message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest)) }) {
-                            Text("Reset message to the template")
+                            Text(t("Reset message to the template", "संदेश को मूल रूप पर लौटाएँ", "સંદેશને મૂળ રૂપ પર પાછો લાવો"))
                         }
                     }
                 }
@@ -408,33 +410,33 @@ private fun SendRow(
     ) {
         Row(Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(g.name.ifBlank { "(no name)" }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(g.name.ifBlank { t("(no name)", "(नाम नहीं)", "(નામ નથી)") }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     when {
                         issue != null -> Pill(issue, colors.errorContainer, colors.onErrorContainer)
                         g.sendStatus == SendStatus.SENT -> Pill(
-                            "Sent" + (g.sentAt?.let { " · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) } ?: ""),
+                            t("Sent", "भेजा", "મોકલ્યું") + (g.sentAt?.let { " · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) } ?: ""),
                             colors.tertiaryContainer, colors.onTertiaryContainer,
                         )
-                        g.sendStatus == SendStatus.SKIPPED -> Pill("Skipped", colors.secondaryContainer, colors.onSecondaryContainer)
-                        g.sendStatus == SendStatus.NOT_ON_WHATSAPP -> Pill("Not on WhatsApp", colors.secondaryContainer, colors.onSecondaryContainer)
-                        isCurrent -> Pill("Next", colors.primary, colors.onPrimary)
-                        else -> Pill("Waiting", colors.surfaceContainerHigh, colors.onSurfaceVariant)
+                        g.sendStatus == SendStatus.SKIPPED -> Pill(t("Skipped", "छोड़ा", "છોડ્યું"), colors.secondaryContainer, colors.onSecondaryContainer)
+                        g.sendStatus == SendStatus.NOT_ON_WHATSAPP -> Pill(t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી"), colors.secondaryContainer, colors.onSecondaryContainer)
+                        isCurrent -> Pill(t("Next", "अगला", "આગળ"), colors.primary, colors.onPrimary)
+                        else -> Pill(t("Waiting", "बाकी", "બાકી"), colors.surfaceContainerHigh, colors.onSurfaceVariant)
                     }
-                    if (g.editedForThisGuest) Pill("Edited", colors.secondaryContainer, colors.onSecondaryContainer)
+                    if (g.editedForThisGuest) Pill(t("Edited", "बदला", "બદલ્યું"), colors.secondaryContainer, colors.onSecondaryContainer)
                     Text(g.phone, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
                 }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More for ${g.name}") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = t("More for ${g.name}", "${g.name} के लिए और", "${g.name} માટે વધુ")) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (issue != null) {
-                        DropdownMenuItem(text = { Text("Fix on the Names step") }, onClick = { menu = false; onFix() })
+                        DropdownMenuItem(text = { Text(t("Fix on the Names step", "नाम चरण में ठीक करें", "નામ પગલામાં સુધારો")) }, onClick = { menu = false; onFix() })
                     } else {
-                        if (g.sendStatus != SendStatus.SENT) DropdownMenuItem(text = { Text("Send now") }, onClick = { menu = false; onPick() })
-                        DropdownMenuItem(text = { Text("Edit card or message for this guest") }, onClick = { menu = false; onEdit() })
-                        if (g.sendStatus != SendStatus.SENT) DropdownMenuItem(text = { Text("Mark as sent") }, onClick = { menu = false; onStatus(SendStatus.SENT) })
-                        if (g.sendStatus != SendStatus.PENDING) DropdownMenuItem(text = { Text("Mark as not sent") }, onClick = { menu = false; onStatus(SendStatus.PENDING) })
+                        if (g.sendStatus != SendStatus.SENT) DropdownMenuItem(text = { Text(t("Send now", "अभी भेजें", "હમણાં મોકલો")) }, onClick = { menu = false; onPick() })
+                        DropdownMenuItem(text = { Text(t("Edit card or message for this guest", "इस मेहमान का कार्ड या संदेश बदलें", "આ મહેમાનનું કાર્ડ કે સંદેશ બદલો")) }, onClick = { menu = false; onEdit() })
+                        if (g.sendStatus != SendStatus.SENT) DropdownMenuItem(text = { Text(t("Mark as sent", "भेजा हुआ मानें", "મોકલેલું ગણો")) }, onClick = { menu = false; onStatus(SendStatus.SENT) })
+                        if (g.sendStatus != SendStatus.PENDING) DropdownMenuItem(text = { Text(t("Mark as not sent", "न भेजा हुआ मानें", "ન મોકલેલું ગણો")) }, onClick = { menu = false; onStatus(SendStatus.PENDING) })
                     }
                 }
             }
