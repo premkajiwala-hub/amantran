@@ -1,5 +1,7 @@
 package com.amantran.app.ui.components
 
+import com.amantran.app.model.t
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,8 +96,8 @@ fun FormattedMessageField(
             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
         )
         Text(
-            if (nothingSelected) "First select some words (press and hold a word), then tap B, I or S."
-            else "Select words, then tap B (bold), I (italic) or S (strikethrough). WhatsApp shows them the same way. WhatsApp has no underline.",
+            if (nothingSelected) t("First select some words (press and hold a word), then tap B, I or S.", "पहले कुछ शब्द चुनें (शब्द को दबाकर रखें), फिर B, I या S दबाएँ।", "પહેલાં કેટલાક શબ્દ પસંદ કરો (શબ્દને દબાવી રાખો), પછી B, I કે S દબાવો.")
+            else t("Select words, then tap B (bold), I (italic) or S (strikethrough). WhatsApp shows them the same way. WhatsApp has no underline.", "शब्द चुनें, फिर B (बोल्ड), I (तिरछा) या S (कटा हुआ) दबाएँ। WhatsApp में वैसे ही दिखेगा। WhatsApp में अंडरलाइन नहीं होती।", "શબ્દ પસંદ કરો, પછી B (બોલ્ડ), I (ત્રાંસું) કે S (છેકેલું) દબાવો. WhatsApp માં એમ જ દેખાશે. WhatsApp માં અન્ડરલાઇન નથી."),
             style = MaterialTheme.typography.bodySmall,
             color = if (nothingSelected) colors.error else colors.onSurfaceVariant,
         )

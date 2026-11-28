@@ -1,5 +1,7 @@
 package com.amantran.app.ui.screens
 
+import com.amantran.app.model.t
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +82,7 @@ fun MessageScreen(vm: AppController, project: Project) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Section(title = "Language", subtitle = "Sent with every card as the photo's caption.") {
+        Section(title = t("Language", "भाषा", "ભાષા"), subtitle = t("Sent with every card as the photo's caption.", "हर कार्ड के साथ फ़ोटो के कैप्शन के रूप में जाता है।", "દરેક કાર્ડ સાથે ફોટાના કૅપ્શન તરીકે જાય છે.")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Lang.entries.forEach { lang ->
                     FilterChip(
@@ -94,20 +96,20 @@ fun MessageScreen(vm: AppController, project: Project) {
                     )
                 }
             }
-            Text("Ready-made messages", style = MaterialTheme.typography.labelLarge)
+            Text(t("Ready-made messages", "तैयार संदेश", "તૈયાર સંદેશ"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { if (project.message.edited) switchTo = project.message.language to false else loadTemplate(project.message.language, false) }) {
-                    Text("Detailed")
+                    Text(t("Detailed", "विस्तार से", "વિગતવાર"))
                 }
                 OutlinedButton(onClick = { if (project.message.edited) switchTo = project.message.language to true else loadTemplate(project.message.language, true) }) {
-                    Text("Simple (name only)")
+                    Text(t("Simple (name only)", "सरल (सिर्फ़ नाम)", "સાદો (ફક્ત નામ)"))
                 }
             }
             if (missingNames > 0) {
                 val lang = project.message.language
-                Banner("$missingNames guest name${if (missingNames == 1) " is" else "s are"} still in English letters, so they'd show in English inside this ${lang.english} message.", tone = Tone.WARNING)
-                Button(onClick = { vm.convertNames(lang, onlyMissing = true) }) { Text("Write names in ${lang.native}") }
-                Text("Free, on this phone. Check the names afterwards on the Names step.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Banner(t("$missingNames guest names are still in English letters, so they'd show in English inside this ${lang.english} message.", "$missingNames मेहमानों के नाम अभी अंग्रेज़ी अक्षरों में हैं, इसलिए इस ${lang.native} संदेश में अंग्रेज़ी में दिखेंगे।", "$missingNames મહેમાનોનાં નામ હજી અંગ્રેજી અક્ષરોમાં છે, એટલે આ ${lang.native} સંદેશમાં અંગ્રેજીમાં દેખાશે."), tone = Tone.WARNING)
+                Button(onClick = { vm.convertNames(lang, onlyMissing = true) }) { Text(t("Write names in ${lang.native}", "नाम ${lang.native} में लिखें", "નામ ${lang.native} માં લખો")) }
+                Text(t("Free, on this phone. Check the names afterwards on the Names step.", "मुफ़्त, इसी फ़ोन पर। बाद में नाम चरण में नाम जाँच लें।", "મફત, આ જ ફોન પર. પછી નામ પગલામાં નામ તપાસી લો."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -116,8 +118,8 @@ fun MessageScreen(vm: AppController, project: Project) {
         }
 
         Section(
-            title = "How it looks",
-            subtitle = if (project.guests.isEmpty()) "An example guest, ${sampleGuest.name}" else "For ${sampleGuest.name}",
+            title = t("How it looks", "ऐसा दिखेगा", "આવું દેખાશે"),
+            subtitle = if (project.guests.isEmpty()) t("An example guest, ${sampleGuest.name}", "उदाहरण मेहमान, ${sampleGuest.name}", "ઉદાહરણ મહેમાન, ${sampleGuest.name}") else t("For ${sampleGuest.name}", "${sampleGuest.name} के लिए", "${sampleGuest.name} માટે"),
         ) {
             GuestPreview(vm, project, sampleGuest)
         }
@@ -125,31 +127,31 @@ fun MessageScreen(vm: AppController, project: Project) {
 
     switchTo?.let { (lang, simple) ->
         ConfirmDialog(
-            title = "Replace your message?",
-            text = "This replaces the message you wrote with the ready-made ${if (simple) "simple" else "detailed"} ${lang.english} one.",
-            confirmLabel = "Replace",
+            title = t("Replace your message?", "आपका संदेश बदलें?", "તમારો સંદેશ બદલવો?"),
+            text = t("This replaces the message you wrote with the ready-made ${if (simple) "simple" else "detailed"} ${lang.english} one.", "यह आपके लिखे संदेश को तैयार ${if (simple) "सरल" else "विस्तृत"} ${lang.native} संदेश से बदल देगा।", "આ તમારા લખેલા સંદેશને તૈયાર ${if (simple) "સાદા" else "વિગતવાર"} ${lang.native} સંદેશથી બદલી દેશે."),
+            confirmLabel = t("Replace", "बदलें", "બદલો"),
             onConfirm = { loadTemplate(lang, simple) },
             onDismiss = { switchTo = null },
-            dismissLabel = "Keep mine",
+            dismissLabel = t("Keep mine", "मेरा रखें", "મારો રાખો"),
         )
     }
 
     translateTo?.let { lang ->
         AlertDialog(
             onDismissRequest = { translateTo = null },
-            title = { Text("Switch to ${lang.native}?") },
+            title = { Text(t("Switch to ${lang.native}?", "${lang.native} पर जाएँ?", "${lang.native} પર જવું?")) },
             text = {
-                Text("Translate the message you wrote into ${lang.english}, or start from the ready-made ${lang.english} message. Guests' names are written in ${lang.native} too.")
+                Text(t("Translate the message you wrote into ${lang.english}, or start from the ready-made ${lang.english} message. Guests' names are written in ${lang.native} too.", "अपने लिखे संदेश का ${lang.native} में अनुवाद करें, या तैयार ${lang.native} संदेश से शुरू करें। मेहमानों के नाम भी ${lang.native} में लिखे जाएँगे।", "તમારા લખેલા સંદેશનો ${lang.native} માં અનુવાદ કરો, અથવા તૈયાર ${lang.native} સંદેશથી શરૂ કરો. મહેમાનોનાં નામ પણ ${lang.native} માં લખાશે."))
             },
-            confirmButton = { TextButton(onClick = { translateTo = null; vm.translateMessage(lang) }) { Text("Translate mine") } },
+            confirmButton = { TextButton(onClick = { translateTo = null; vm.translateMessage(lang) }) { Text(t("Translate mine", "मेरा अनुवाद करें", "મારો અનુવાદ કરો")) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { translateTo = null }) { Text("Cancel") }
+                    TextButton(onClick = { translateTo = null }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) }
                     TextButton(onClick = {
                         translateTo = null
                         loadTemplate(lang, simple = false)
                         if (ProjectLogic.namesMissingScript(project, lang).isNotEmpty()) vm.convertNames(lang, onlyMissing = true)
-                    }) { Text("Ready-made") }
+                    }) { Text(t("Ready-made", "तैयार वाला", "તૈયાર")) }
                 }
             },
         )
@@ -174,12 +176,12 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
         push(TextFieldValue(field.text.replaceRange(sel.min, sel.max, token), TextRange(sel.min + token.length)))
     }
 
-    Section(title = "Message", subtitle = "Words in {curly brackets} are tags: each one is replaced for every guest. Tap a tag below to see what it does.") {
+    Section(title = t("Message", "संदेश", "સંદેશ"), subtitle = t("Words in {curly brackets} are tags: each one is replaced for every guest. Tap a tag below to see what it does.", "{मोटे कोष्ठक} वाले शब्द टैग हैं: हर मेहमान के लिए बदल जाते हैं। नीचे किसी टैग पर टैप करके देखें वह क्या करता है।", "{કૌંસ} વાળા શબ્દો ટૅગ છે: દરેક મહેમાન માટે બદલાય છે. નીચે કોઈ ટૅગ પર ટૅપ કરીને જુઓ તે શું કરે છે.")) {
         FormattedMessageField(
             value = field,
             onChange = ::push,
         )
-        Text("Insert a tag", style = MaterialTheme.typography.labelLarge)
+        Text(t("Insert a tag", "टैग डालें", "ટૅગ ઉમેરો"), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Templates.PLACEHOLDERS.forEach { ph ->
                 // A tag already in the message only needs its value; tapping it doesn't add a copy.
@@ -188,13 +190,13 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
             project.tagValues.keys.filter { Templates.placeholder(it) == null }.forEach { k ->
                 AssistChip(onClick = { request = TagRequest(k, insert = k !in Templates.tagsIn(field.text)) }, label = { Text("{$k}") })
             }
-            AssistChip(onClick = { addingOwn = true }, label = { Text("Your own") }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
+            AssistChip(onClick = { addingOwn = true }, label = { Text(t("Your own", "अपना", "પોતાનું")) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
         }
         TextButton(onClick = {
             val lang = project.message.language
             vm.update { p -> p.copy(message = p.message.copy(body = Templates.DEFAULTS.getValue(lang), edited = false)) }
             vm.bumpEdits()
-        }) { Text("Reset to the ready-made message") }
+        }) { Text(t("Reset to the ready-made message", "तैयार संदेश पर लौटें", "તૈયાર સંદેશ પર પાછા જાઓ")) }
     }
 
     TagValuesSection(project, field.text, onEdit = { request = TagRequest(it, insert = false) })
@@ -232,13 +234,13 @@ private fun TagValuesSection(project: Project, body: String, onEdit: (String) ->
     val tags = Templates.tagsIn(body)
     if (tags.isEmpty()) return
     val missing = ProjectLogic.tagsMissingValues(project, body).toSet()
-    Section(title = "Tags in your message", subtitle = "Tap one to change its value.") {
+    Section(title = t("Tags in your message", "आपके संदेश के टैग", "તમારા સંદેશના ટૅગ"), subtitle = t("Tap one to change its value.", "मान बदलने के लिए किसी पर टैप करें।", "કિંમત બદલવા કોઈ પર ટૅપ કરો.")) {
         tags.forEachIndexed { i, key ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val ph = Templates.placeholder(key)
             val value = project.tagValues[key].orEmpty()
             val shows = when {
-                key in missing -> "No value yet — tap to fill in"
+                key in missing -> t("No value yet — tap to fill in", "अभी मान नहीं — भरने के लिए टैप करें", "હજી કિંમત નથી — ભરવા ટૅપ કરો")
                 ph != null && ph.auto && !(ph.fallbackValue && value.isNotBlank() && project.functions.isEmpty()) -> autoSummary(key, project)
                 else -> value
             }
@@ -251,7 +253,7 @@ private fun TagValuesSection(project: Project, body: String, onEdit: (String) ->
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("{$key}  ${ph?.label ?: "Your own"}", fontWeight = FontWeight.Medium)
+                    Text("{$key}  ${ph?.label ?: t("Your own", "अपना", "પોતાનું")}", fontWeight = FontWeight.Medium)
                     Text(shows, style = MaterialTheme.typography.bodySmall, color = if (key in missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -260,11 +262,11 @@ private fun TagValuesSection(project: Project, body: String, onEdit: (String) ->
 }
 
 private fun autoSummary(key: String, project: Project): String = when (key) {
-    "name" -> "Each guest's own name"
-    "functions" -> "Each guest's own functions"
-    "date" -> "Date of each guest's first function"
-    "venue" -> "Place of each guest's first function"
-    "persons" -> "From each guest's group"
+    "name" -> t("Each guest's own name", "हर मेहमान का अपना नाम", "દરેક મહેમાનનું પોતાનું નામ")
+    "functions" -> t("Each guest's own functions", "हर मेहमान के अपने समारोह", "દરેક મહેમાનના પોતાના પ્રસંગો")
+    "date" -> t("Date of each guest's first function", "हर मेहमान के पहले समारोह की तारीख", "દરેક મહેમાનના પહેલા પ્રસંગની તારીખ")
+    "venue" -> t("Place of each guest's first function", "हर मेहमान के पहले समारोह का स्थान", "દરેક મહેમાનના પહેલા પ્રસંગનું સ્થળ")
+    "persons" -> t("From each guest's group", "हर मेहमान के समूह से", "દરેક મહેમાનના જૂથમાંથી")
     else -> project.tagValues[key].orEmpty()
 }
 
@@ -294,28 +296,28 @@ private fun TagDialog(project: Project, key: String, sampleGuest: Guest, insert:
         title = { Text(ph?.label ?: "{$key}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(ph?.description ?: "Your own detail. Type it once; every message uses it.")
+                Text(ph?.description ?: t("Your own detail. Type it once; every message uses it.", "आपकी अपनी जानकारी। एक बार लिखें; हर संदेश में आएगी।", "તમારી પોતાની વિગત. એક વાર લખો; દરેક સંદેશમાં આવશે."))
                 if (needsValue) {
                     OutlinedTextField(
                         value = value,
                         onValueChange = { value = it },
-                        label = { Text(ph?.label ?: "Value") },
+                        label = { Text(ph?.label ?: t("Value", "मान", "કિંમત")) },
                         placeholder = { Text(ph?.example ?: "") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Text("Example", style = MaterialTheme.typography.labelLarge)
-                Text("In your message:  $sentence", style = MaterialTheme.typography.bodyMedium)
+                Text(t("Example", "उदाहरण", "ઉદાહરણ"), style = MaterialTheme.typography.labelLarge)
+                Text(t("In your message:  $sentence", "आपके संदेश में:  $sentence", "તમારા સંદેશમાં:  $sentence"), style = MaterialTheme.typography.bodyMedium)
                 MessageBubble(sentence.replace("{$key}", shown.ifBlank { "…" }))
                 if (needsValue && value.isBlank()) {
-                    Text("Without a value, this tag is left out of the message.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(t("Without a value, this tag is left out of the message.", "मान के बिना यह टैग संदेश से हट जाएगा।", "કિંમત વિના આ ટૅગ સંદેશમાંથી નીકળી જશે."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onDone(if (needsValue) value.trim() else null) }) { Text(if (insert) "Insert" else "Save") }
+            TextButton(onClick = { onDone(if (needsValue) value.trim() else null) }) { Text(if (insert) t("Insert", "डालें", "ઉમેરો") else t("Save", "सहेजें", "સાચવો")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }
 
@@ -325,19 +327,19 @@ private fun OwnTagDialog(onAdd: (String, String) -> Unit, onDismiss: () -> Unit)
     var value by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add your own detail") },
+        title = { Text(t("Add your own detail", "अपनी जानकारी जोड़ें", "પોતાની વિગત ઉમેરો")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("For anything else you want in the message, like a dress code or a contact number. It's the same for every guest.")
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("What it is") }, placeholder = { Text("Dress code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text("What it says") }, placeholder = { Text("Traditional") }, modifier = Modifier.fillMaxWidth())
+                Text(t("For anything else you want in the message, like a dress code or a contact number. It's the same for every guest.", "संदेश में कुछ और चाहिए, जैसे ड्रेस कोड या संपर्क नंबर। यह हर मेहमान के लिए एक जैसा है।", "સંદેશમાં બીજું કંઈ જોઈએ, જેમ કે ડ્રેસ કોડ કે સંપર્ક નંબર. તે દરેક મહેમાન માટે સરખું છે."))
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(t("What it is", "यह क्या है", "આ શું છે")) }, placeholder = { Text(t("Dress code", "ड्रेस कोड", "ડ્રેસ કોડ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(t("What it says", "इसमें क्या लिखा है", "આમાં શું લખ્યું છે")) }, placeholder = { Text(t("Traditional", "पारंपरिक", "પરંપરાગત")) }, modifier = Modifier.fillMaxWidth())
                 if (label.isNotBlank()) {
-                    Text("It will appear in your message as {${Templates.keyFor(label)}}.", style = MaterialTheme.typography.bodySmall)
+                    Text(t("It will appear in your message as {${Templates.keyFor(label)}}.", "यह आपके संदेश में {${Templates.keyFor(label)}} के रूप में आएगा।", "તે તમારા સંદેશમાં {${Templates.keyFor(label)}} તરીકે આવશે."), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
-        confirmButton = { TextButton(enabled = label.isNotBlank() && value.isNotBlank(), onClick = { onAdd(label, value.trim()) }) { Text("Insert") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = label.isNotBlank() && value.isNotBlank(), onClick = { onAdd(label, value.trim()) }) { Text(t("Insert", "डालें", "ઉમેરો")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }
 
