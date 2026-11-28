@@ -482,18 +482,16 @@ private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPoin
 @Composable
 private fun ExtraSlotFields(vm: AppController, project: Project, slot: TextSlot, onRemoved: () -> Unit) {
     var value by remember(slot.id) { mutableStateOf(slot.defaultValue) }
-    val persons = slot.kind == SlotKind.PERSONS
     OutlinedTextField(
         value = value,
         onValueChange = { new ->
             value = new
             vm.updateSlot(slot.id) { it.copy(defaultValue = new) }
         },
-        label = { Text(if (persons) t("Text when a guest has no group", "जब मेहमान किसी समूह में न हो", "જ્યારે મહેમાન કોઈ જૂથમાં ન હોય") else t("Text for every guest", "हर मेहमान के लिए टेक्स्ट", "દરેક મહેમાન માટે લખાણ")) },
+        label = { Text(t("Text for every guest", "हर मेहमान के लिए टेक्स्ट", "દરેક મહેમાન માટે લખાણ")) },
         supportingText = {
             Text(
-                if (persons) t("Each guest's group decides what this box says (e.g. Whole family, 2). Set it on the Functions & groups step.", "हर मेहमान का समूह तय करता है कि यहाँ क्या लिखा होगा (जैसे सपरिवार, 2)। इसे \"समारोह और समूह\" चरण में तय करें।", "દરેક મહેમાનનું જૂથ નક્કી કરે છે કે અહીં શું લખાશે (જેમ કે સહપરિવાર, 2). તેને \"પ્રસંગો અને જૂથો\" પગલામાં નક્કી કરો.")
-                else t("You can change it for one guest from the Send step (Edit for this guest).", "किसी एक मेहमान के लिए इसे भेजें चरण में बदल सकते हैं।", "કોઈ એક મહેમાન માટે તેને મોકલો પગલામાં બદલી શકો છો."),
+                t("You can change it for one guest from the Send step (Edit for this guest).", "किसी एक मेहमान के लिए इसे भेजें चरण में बदल सकते हैं।", "કોઈ એક મહેમાન માટે તેને મોકલો પગલામાં બદલી શકો છો."),
             )
         },
         singleLine = true,
@@ -506,40 +504,21 @@ private fun ExtraSlotFields(vm: AppController, project: Project, slot: TextSlot,
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddTextDialog(project: Project, onAdd: (String, String, SlotKind) -> Unit, onDismiss: () -> Unit) {
-    val suggestion = ProjectLogic.COUNT_DEFAULTS.getValue(project.cardLanguage)
-    var kind by remember { mutableStateOf(SlotKind.PERSONS) }
-    var label by remember { mutableStateOf(t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિઓ")) }
-    var value by remember { mutableStateOf(suggestion) }
+    var label by remember { mutableStateOf(t("Text", "टेक्स्ट", "લખાણ")) }
+    var value by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Add text to the card", "कार्ड पर टेक्स्ट जोड़ें", "કાર્ડ પર લખાણ ઉમેરો")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = kind == SlotKind.PERSONS, onClick = { kind = SlotKind.PERSONS; label = t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિઓ") }, label = { Text(t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિઓ")) })
-                    FilterChip(selected = kind == SlotKind.EXTRA, onClick = { kind = SlotKind.EXTRA; label = t("Text", "टेक्स्ट", "લખાણ") }, label = { Text(t("Other text", "दूसरा टेक्स्ट", "બીજું લખાણ")) })
-                }
-                Text(
-                    if (kind == SlotKind.PERSONS) t("Shows how many are invited, from each guest's group: e.g. \"Whole family\" for Family, \"2\" for friends.", "हर मेहमान के समूह से बताता है कि कितने लोग आमंत्रित हैं: जैसे परिवार के लिए \"सपरिवार\", मित्रों के लिए \"2\"।", "દરેક મહેમાનના જૂથ પ્રમાણે કેટલા આમંત્રિત છે તે બતાવે છે: જેમ કે પરિવાર માટે \"સહપરિવાર\", મિત્રો માટે \"2\".")
-                    else t("Any other text, the same for everyone unless you change it for one guest.", "कोई भी दूसरा टेक्स्ट, सबके लिए एक जैसा, जब तक किसी मेहमान के लिए न बदलें।", "કોઈ પણ બીજું લખાણ, બધા માટે સરખું, જ્યાં સુધી કોઈ મહેમાન માટે બદલો નહીં."),
-                )
+                Text(t("Any other text, the same for everyone unless you change it for one guest.", "कोई भी दूसरा टेक्स्ट, सबके लिए एक जैसा, जब तक किसी मेहमान के लिए न बदलें।", "કોઈ પણ બીજું લખાણ, બધા માટે સરખું, જ્યાં સુધી કોઈ મહેમાન માટે બદલો નહીં."))
                 OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(t("Name of this box", "इस बॉक्स का नाम", "આ બોક્સનું નામ")) }, singleLine = true)
-                OutlinedTextField(
-                    value = value, onValueChange = { value = it },
-                    label = { Text(if (kind == SlotKind.PERSONS) t("Text when a guest has no group", "जब मेहमान किसी समूह में न हो", "જ્યારે મહેમાન કોઈ જૂથમાં ન હોય") else t("Text", "टेक्स्ट", "લખાણ")) },
-                    singleLine = true,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("સહપરિવાર", "सपरिवार", "Whole family", "2").forEach { s ->
-                        AssistChip(onClick = { value = s }, label = { Text(s) })
-                    }
-                }
+                OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(t("Text", "टेक्स्ट", "લખાણ")) }, singleLine = true)
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(label.trim(), value.trim(), kind) }, enabled = kind == SlotKind.PERSONS || value.isNotBlank()) { Text(t("Add", "जोड़ें", "ઉમેરો")) } },
+        confirmButton = { TextButton(onClick = { onAdd(label.trim(), value.trim(), SlotKind.EXTRA) }, enabled = value.isNotBlank()) { Text(t("Add", "जोड़ें", "ઉમેરો")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }

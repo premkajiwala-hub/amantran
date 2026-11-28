@@ -1,6 +1,5 @@
 package com.amantran.app.logic
 
-import com.amantran.app.model.EventFunction
 import com.amantran.app.model.Guest
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
@@ -16,9 +15,6 @@ import java.util.Locale
 
 object ProjectLogic {
     fun newProject(): Project = Project(message = MessageSettings(Lang.EN, Templates.DEFAULTS.getValue(Lang.EN)))
-
-    /** What "number of persons" blanks say by default, in the card's language. */
-    val COUNT_DEFAULTS = mapOf(Lang.EN to "Family", Lang.HI to "सपरिवार", Lang.GU to "સહપરિવાર")
 
     fun makeGuest(contactName: String, phone: String, onWhatsApp: Boolean?, source: GuestSource, project: Project): Guest {
         val check = Phone.check(phone)
@@ -97,25 +93,6 @@ object ProjectLogic {
         time
     }
 
-    fun functionWhen(f: EventFunction, lang: Lang = Lang.EN): String {
-        val date = f.date?.let { formatDate(it, lang, withWeekday = true) } ?: f.dateText
-        val time = if (f.time.isNotEmpty()) formatTime(f.time, lang) else ""
-        return listOf(date, time).filter { it.isNotEmpty() }.joinToString(" · ")
-    }
-
-    /** Earliest first; functions without a full date go last, in card order. */
-    private fun byDate(list: List<EventFunction>) = list.sortedBy { it.date ?: "9999" }
-
-    /** The functions a guest is invited to: chosen for them, else their group's, else all. */
-    fun functionsFor(project: Project, guest: Guest): List<EventFunction> {
-        val ids = guest.functionIds ?: project.group(guest.groupId)?.functionIds ?: return project.functions
-        return project.functions.filter { it.id in ids }
-    }
-
-    /** How many are invited, e.g. "Whole family" or "2": set for the guest, else their group's. */
-    fun personsFor(project: Project, guest: Guest): String? =
-        guest.persons ?: project.group(guest.groupId)?.persons?.takeIf { it.isNotBlank() }
-
     /**
      * The guest's name for a message in [lang]. In Gujarati or Hindi it's the spelling the host
      * typed for them, else their name spelled in those letters by sound (never translated).
@@ -126,22 +103,11 @@ object ProjectLogic {
 
     fun messageVars(project: Project, guest: Guest): Map<String, String> {
         val lang = project.message.language
-        val invited = functionsFor(project, guest)
-        val first = byDate(invited).firstOrNull()
-        val date = when {
-            first == null -> ""
-            first.date != null -> formatDate(first.date, lang)
-            else -> first.dateText
-        }
-        val venue = first?.let { listOf(it.venue, it.address).filter { s -> s.isNotBlank() }.joinToString(", ") }.orEmpty()
         val values = project.tagValues
         return values + mapOf(
             "name" to nameIn(guest, lang),
-            "functions" to invited.joinToString(", ") { it.name },
-            // From the guest's first function; the typed value is for lists without functions.
-            "date" to date.ifBlank { values["date"].orEmpty().let { v -> cleanDate(v)?.let { formatDate(it, lang) } ?: v } },
-            "venue" to venue.ifBlank { values["venue"].orEmpty() },
-            "persons" to (personsFor(project, guest) ?: values["persons"].orEmpty()),
+            // A date picked from the calendar is written in the message's language.
+            "date" to values["date"].orEmpty().let { v -> cleanDate(v)?.let { formatDate(it, lang) } ?: v },
         )
     }
 
@@ -164,28 +130,14 @@ object ProjectLogic {
         onWhatsApp = null,
     )
 
-    /**
-     * Tags in the message that would come out empty for everyone, so the host can fill them in.
-     * Auto tags like {functions} are only listed when there's nothing to fill them from.
-     */
+    /** Tags in the message that would come out empty for everyone, so the host can fill them in. */
     fun tagsMissingValues(project: Project, template: String = project.message.body): List<String> =
-        Templates.tagsIn(template).filter { key ->
-            val typed = project.tagValues[key].orEmpty().isNotBlank()
-            when (key) {
-                "name" -> false
-                "functions" -> project.functions.isEmpty()
-                "date" -> !typed && project.functions.none { it.date != null || it.dateText.isNotBlank() }
-                "venue" -> !typed && project.functions.none { it.venue.isNotBlank() || it.address.isNotBlank() }
-                "persons" -> !typed && project.groups.none { it.persons.isNotBlank() } && project.guests.none { it.persons != null }
-                else -> !typed
-            }
-        }
+        Templates.tagsIn(template).filter { key -> key != "name" && project.tagValues[key].orEmpty().isBlank() }
 
     /** The text written in one of the card's slots for one guest (or the sample, for previews). */
     fun slotText(project: Project, slot: TextSlot, guest: Guest?, sampleName: String): String =
         guest?.cardOverrides?.get(slot.id) ?: when (slot.kind) {
             SlotKind.NAME -> guest?.name ?: sampleName
-            SlotKind.PERSONS -> guest?.let { personsFor(project, it) } ?: slot.defaultValue
             SlotKind.EXTRA -> slot.defaultValue
         }
 

@@ -4,7 +4,6 @@ import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
-import com.amantran.app.model.Group
 import com.amantran.app.model.Guest
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
@@ -45,10 +44,6 @@ object ProjectJson {
         put("namePlaced", p.namePlaced)
         put("slots", JSONArray().apply { p.slots.forEach { put(slotJson(it)) } })
         put("cardLanguage", p.cardLanguage.code)
-        put("functions", JSONArray().apply { p.functions.forEach { put(functionJson(it)) } })
-        put("groups", JSONArray().apply {
-            p.groups.forEach { g -> put(JSONObject().put("id", g.id).put("name", g.name).put("persons", g.persons).put("functionIds", JSONArray(g.functionIds.toList()))) }
-        })
         put("tagValues", JSONObject(p.tagValues as Map<*, *>))
         put("guests", JSONArray().apply { p.guests.forEach { put(guestJson(it)) } })
         put("message", JSONObject().put("language", p.message.language.code).put("body", p.message.body).put("edited", p.message.edited))
@@ -70,16 +65,6 @@ object ProjectJson {
         put("defaultValue", s.defaultValue)
     }
 
-    private fun functionJson(f: EventFunction) = JSONObject().apply {
-        put("id", f.id)
-        put("name", f.name)
-        put("date", f.date ?: JSONObject.NULL)
-        put("dateText", f.dateText)
-        put("time", f.time)
-        put("venue", f.venue)
-        put("address", f.address)
-    }
-
     private fun guestJson(g: Guest) = JSONObject().apply {
         put("id", g.id)
         put("source", g.source.name)
@@ -93,9 +78,6 @@ object ProjectJson {
         put("onWhatsApp", g.onWhatsApp ?: JSONObject.NULL)
         put("flags", JSONArray(g.flags.map { it.name }))
         put("reviewed", g.reviewed)
-        put("groupId", g.groupId ?: JSONObject.NULL)
-        put("functionIds", g.functionIds?.let { JSONArray(it.toList()) } ?: JSONObject.NULL)
-        put("persons", g.persons ?: JSONObject.NULL)
         put("cardOverrides", JSONObject(g.cardOverrides as Map<*, *>))
         put("extraSlots", JSONArray().apply { g.extraSlots.forEach { put(slotJson(it)) } })
         put("slotTweaks", JSONObject().apply {
@@ -119,36 +101,31 @@ object ProjectJson {
             MessageSettings(lang, it.strOrNull("body") ?: Templates.DEFAULTS.getValue(lang), it.optBoolean("edited"))
         } ?: defaults.message
         val version = o.optInt("version", 1)
-        val slots = o.optJSONArray("slots")?.objects()?.map(::slotFrom) ?: emptyList()
+        // "Persons invited" boxes followed guest groups, which are gone; they're dropped.
+        val slots = o.optJSONArray("slots")?.objects()?.filter { it.strOrNull("kind") != "PERSONS" }?.map(::slotFrom) ?: emptyList()
         val functions = o.optJSONArray("functions")?.objects()?.map(::functionFrom) ?: emptyList()
-        var guests = o.optJSONArray("guests")?.objects()?.map { guestFrom(it, slots) } ?: emptyList()
+        val guests = o.optJSONArray("guests")?.objects()?.map { guestFrom(it, slots) } ?: emptyList()
         val tagValues = o.optJSONObject("tagValues")?.let { t -> t.keys().asSequence().associateWith { t.optString(it) } }?.toMutableMap()
             ?: mutableMapOf()
         if (version < 3) {
-            // Before 0.4 every guest listed all their functions; "all functions" now means "follow the group".
-            val all = functions.map { it.id }.toSet()
-            guests = guests.map { g -> if (g.functionIds == all) g.copy(functionIds = null) else g }
             // The couple and host typed on the old Card step become message tag values.
             val couple = if (message.language == Lang.EN) o.str("coupleNamesEnglish").ifBlank { o.str("coupleNames") }
             else o.str("coupleNames").ifBlank { o.str("coupleNamesEnglish") }
             if (couple.isNotBlank()) tagValues.putIfAbsent("couple", couple)
             if (o.str("hostLine").isNotBlank()) tagValues.putIfAbsent("host", o.str("hostLine"))
         }
+        // Functions are gone: the first one's date and place become the {date} and {venue} values.
+        functions.sortedBy { it.date ?: "9999" }.firstOrNull()?.let { f ->
+            (f.date ?: f.dateText.ifBlank { null })?.let { tagValues.putIfAbsent("date", it) }
+            listOf(f.venue, f.address).filter { it.isNotBlank() }.joinToString(", ").ifBlank { null }?.let { tagValues.putIfAbsent("venue", it) }
+        }
+        val step = o.strOrNull("step").let { if (it == "FUNCTIONS") Step.MESSAGE else enumOf(it, Step.CARD) }
         return Project(
-            step = enumOf(o.strOrNull("step"), Step.CARD),
+            step = step,
             card = card,
             namePlaced = o.optBoolean("namePlaced"),
             slots = slots,
             cardLanguage = Lang.of(o.strOrNull("cardLanguage")),
-            functions = functions,
-            groups = o.optJSONArray("groups")?.objects()?.map { g ->
-                Group(
-                    id = g.strOrNull("id") ?: com.amantran.app.model.newId(),
-                    name = g.str("name"),
-                    persons = g.str("persons"),
-                    functionIds = g.optJSONArray("functionIds")?.strings()?.toSet() ?: emptySet(),
-                )
-            } ?: emptyList(),
             guests = guests,
             tagValues = tagValues,
             message = message,
@@ -208,9 +185,6 @@ object ProjectJson {
             onWhatsApp = if (!o.has("onWhatsApp") || o.isNull("onWhatsApp")) null else o.optBoolean("onWhatsApp"),
             flags = o.optJSONArray("flags")?.strings()?.mapNotNull { n -> NameFlag.entries.firstOrNull { it.name == n } } ?: emptyList(),
             reviewed = o.optBoolean("reviewed"),
-            groupId = o.strOrNull("groupId"),
-            functionIds = if (!o.has("functionIds") || o.isNull("functionIds")) null else o.optJSONArray("functionIds")?.strings()?.toSet(),
-            persons = o.strOrNull("persons"),
             cardOverrides = oldExtras + o.stringMap("cardOverrides"),
             extraSlots = o.optJSONArray("extraSlots")?.objects()?.map(::slotFrom) ?: emptyList(),
             slotTweaks = o.optJSONObject("slotTweaks")?.let { t ->

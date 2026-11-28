@@ -292,7 +292,6 @@ private fun stepColor(step: Step): Color = when (step) {
     Step.CARD -> Palette.Rose
     Step.GUESTS -> Color(0xFFFF8A3D)
     Step.NAMES -> Color(0xFFE0A800)
-    Step.FUNCTIONS -> Color(0xFF34A853)
     Step.MESSAGE -> Palette.Blue
     Step.SEND -> Palette.Green
 }
@@ -313,11 +312,6 @@ private fun stepHelp(step: Step): String = when (step) {
         "Names were cleaned up for the card. Tap a guest to fix a name or number, or add Shri, bhai, ben or & Family with one tap.",
         "कार्ड के लिए नाम ठीक किए गए हैं। नाम या नंबर सुधारने के लिए मेहमान पर टैप करें, या एक टैप में श्री, भाई, बेन या & Family जोड़ें।",
         "કાર્ડ માટે નામ સુધારાયા છે. નામ કે નંબર સુધારવા મહેમાન પર ટૅપ કરો, અથવા એક ટૅપમાં શ્રી, ભાઈ, બેન કે & Family ઉમેરો.",
-    )
-    Step.FUNCTIONS -> t(
-        "Add functions like Mehendi and Wedding, and groups like Family or Friends. Each group decides which functions its guests are invited to.",
-        "मेहंदी, शादी जैसे समारोह और परिवार, मित्र जैसे समूह जोड़ें। हर समूह तय करता है कि उसके मेहमान किन समारोहों में आमंत्रित हैं।",
-        "મહેંદી, લગ્ન જેવા પ્રસંગો અને પરિવાર, મિત્રો જેવા જૂથો ઉમેરો. દરેક જૂથ નક્કી કરે છે કે તેના મહેમાનો કયા પ્રસંગોમાં આમંત્રિત છે.",
     )
     Step.MESSAGE -> t(
         "Pick a language and a ready-made message, or write your own. Tap Guest's name, Date or Your own to put a tag where the cursor is.",

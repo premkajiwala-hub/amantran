@@ -300,7 +300,7 @@ class AppController(private val app: Application) {
             val slot = name.copy(
                 id = id,
                 kind = kind,
-                label = label.ifBlank { if (kind == SlotKind.PERSONS) t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિ") else t("Text", "टेक्स्ट", "લખાણ") },
+                label = label.ifBlank { t("Text", "टेक्स्ट", "લખાણ") },
                 y = (name.y + 0.06f).coerceAtMost(0.95f),
                 width = name.width * 0.6f,
                 size = name.size * 0.8f,
@@ -698,38 +698,7 @@ class AppController(private val app: Application) {
 
     fun setMessageOverride(guestId: String, text: String?) = updateGuest(guestId) { it.copy(messageOverride = text) }
 
-    // ---------- Functions and groups ----------
-
-    fun saveFunction(f: com.amantran.app.model.EventFunction) = update { p ->
-        if (p.functions.any { it.id == f.id }) {
-            p.copy(functions = p.functions.map { if (it.id == f.id) f else it })
-        } else {
-            // A new function: every group is invited unless the host changes it.
-            p.copy(functions = p.functions + f, groups = p.groups.map { it.copy(functionIds = it.functionIds + f.id) })
-        }
-    }
-
-    fun removeFunction(id: String) = update { p ->
-        p.copy(
-            functions = p.functions.filter { it.id != id },
-            groups = p.groups.map { it.copy(functionIds = it.functionIds - id) },
-            guests = p.guests.map { g -> g.functionIds?.let { g.copy(functionIds = it - id) } ?: g },
-        )
-    }
-
-    fun saveGroup(g: com.amantran.app.model.Group) = update { p ->
-        if (p.groups.any { it.id == g.id }) p.copy(groups = p.groups.map { if (it.id == g.id) g else it })
-        else p.copy(groups = p.groups + g)
-    }
-
-    fun removeGroup(id: String) = update { p ->
-        p.copy(groups = p.groups.filter { it.id != id }, guests = p.guests.map { if (it.groupId == id) it.copy(groupId = null) else it })
-    }
-
-    /** Puts guests in a group (or no group). They follow the group's functions and persons again. */
-    fun assignGroup(guestIds: Set<String>, groupId: String?) = update { p ->
-        p.copy(guests = p.guests.map { if (it.id in guestIds) it.copy(groupId = groupId, functionIds = null, persons = null) else it })
-    }
+    // ---------- Message tags ----------
 
     fun setTagValue(key: String, value: String) = update { p -> p.copy(tagValues = p.tagValues + (key to value)) }
 

@@ -156,6 +156,8 @@ class ServerApi(private val settings: SettingsStore) {
                 val cx = ((b.x + b.width / 2) * kx).coerceIn(0f, 1f)
                 val cy = ((b.y + b.height / 2) * ky).coerceIn(0f, 1f)
                 val color = b.color ?: TextSlot.DEFAULT_COLOR
+                // "Number of persons" blanks are left as they are printed on the card.
+                if (b.kind == "guest_count") continue
                 if (b.kind == "name") {
                     if (slots.any { it.kind == SlotKind.NAME }) continue
                     slots += TextSlot.defaultName(color).copy(x = cx, y = cy, width = w, size = size)
@@ -163,12 +165,10 @@ class ServerApi(private val settings: SettingsStore) {
                     extraIndex++
                     slots += TextSlot(
                         id = "extra-$extraIndex",
-                        // A "number of persons" blank follows each guest's group.
-                        kind = if (b.kind == "guest_count") SlotKind.PERSONS else SlotKind.EXTRA,
-                        label = if (b.kind == "guest_count") "Persons invited" else b.label.ifBlank { "Guest detail" },
+                        kind = SlotKind.EXTRA,
+                        label = b.label.ifBlank { "Guest detail" },
                         x = cx, y = cy, width = w, size = size, color = color,
                         maxLines = 1,
-                        defaultValue = if (b.kind == "guest_count") ProjectLogic.COUNT_DEFAULTS.getValue(lang) else "",
                     )
                 }
             }
@@ -179,15 +179,15 @@ class ServerApi(private val settings: SettingsStore) {
             val values = project.tagValues.toMutableMap()
             if (couple.isNotBlank()) values["couple"] = couple
             if (reading.hostLine.isNotBlank()) values["host"] = reading.hostLine
+            reading.functions.sortedBy { it.date ?: "9999" }.firstOrNull()?.let { f ->
+                (f.date ?: f.dateText.ifBlank { null })?.let { values["date"] = it }
+                listOf(f.venue, f.address).filter { it.isNotBlank() }.joinToString(", ").ifBlank { null }?.let { values["venue"] = it }
+            }
             return project.copy(
                 slots = slots,
                 namePlaced = false,
                 cardLanguage = lang,
                 tagValues = values,
-                functions = reading.functions,
-                // New functions: everyone follows their group again; old per-guest choices no longer apply.
-                guests = project.guests.map { it.copy(functionIds = null) },
-                groups = project.groups.map { it.copy(functionIds = reading.functions.map { f -> f.id }.toSet()) },
                 message = if (project.message.edited) project.message else project.message.copy(language = lang, body = Templates.DEFAULTS.getValue(lang)),
             )
         }

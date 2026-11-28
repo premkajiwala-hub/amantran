@@ -26,7 +26,6 @@ val Step.label: String
         Step.CARD -> t("Your card", "आपका कार्ड", "તમારું કાર્ડ")
         Step.GUESTS -> t("Guests", "मेहमान", "મહેમાનો")
         Step.NAMES -> t("Check names", "नाम जाँचें", "નામ તપાસો")
-        Step.FUNCTIONS -> t("Functions & groups", "समारोह और समूह", "પ્રસંગો અને જૂથો")
         Step.MESSAGE -> t("Message", "संदेश", "સંદેશ")
         Step.SEND -> t("Send", "भेजें", "મોકલો")
     }
@@ -37,7 +36,6 @@ val Step.shortLabel: String
         Step.CARD -> t("card", "कार्ड", "કાર્ડ")
         Step.GUESTS -> t("guests", "मेहमान", "મહેમાનો")
         Step.NAMES -> t("names", "नाम", "નામ")
-        Step.FUNCTIONS -> t("functions", "समारोह", "પ્રસંગો")
         Step.MESSAGE -> t("message", "संदेश", "સંદેશ")
         Step.SEND -> t("send", "भेजना", "મોકલવું")
     }
@@ -45,7 +43,7 @@ val Step.shortLabel: String
 /** "Continue to guests" in the app's language. */
 fun continueTo(step: Step): String = t("Continue to ${step.shortLabel}", "आगे: ${step.shortLabel}", "આગળ: ${step.shortLabel}")
 
-/** "Step 2 of 6" in the app's language. */
+/** "Step 2 of 5" in the app's language. */
 fun stepOf(n: Int, total: Int): String = t("Step $n of $total", "चरण $n / $total", "પગલું $n / $total")
 
 /** "1 guest" / "5 guests". */

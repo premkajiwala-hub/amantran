@@ -330,7 +330,7 @@ private fun OwnTagDialog(onAdd: (String, String) -> Unit, onDismiss: () -> Unit)
 /** A guest's card and message, as they'll receive them. */
 @Composable
 fun GuestPreview(vm: AppController, project: Project, guest: Guest) {
-    val bitmap by produceState<Bitmap?>(null, guest, project.slots, project.groups, project.card?.revision) {
+    val bitmap by produceState<Bitmap?>(null, guest, project.slots, project.card?.revision) {
         value = vm.guestPreview(guest)
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -16,13 +16,13 @@ import com.amantran.app.logic.WaFormat
 import com.amantran.app.logic.MessageTranslate
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
-import com.amantran.app.model.Group
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
 import com.amantran.app.model.NameFlag
 import com.amantran.app.model.NumberStatus
 import com.amantran.app.model.SlotKind
 import com.amantran.app.model.SlotTweak
+import com.amantran.app.model.Step
 import com.amantran.app.model.TextSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,18 +170,13 @@ class FitTest {
 
 class ProjectLogicTest {
     private val project = ProjectLogic.newProject().copy(
-        tagValues = mapOf("couple" to "Rita & Parth", "host" to "Shah family"),
-        functions = listOf(
-            EventFunction(id = "w", name = "Wedding", date = "2026-12-21", venue = "Shubh Banquet", address = "Surat"),
-            EventFunction(id = "m", name = "Mehendi", date = "2026-12-20"),
-        ),
+        tagValues = mapOf("couple" to "Rita & Parth", "host" to "Shah family", "date" to "2026-12-21", "venue" to "Shubh Banquet, Surat"),
     )
 
     @Test fun makeGuestCleansNameAndNumber() {
         val g = ProjectLogic.makeGuest("Rajesh Kumar Patel College", "98765 43210", true, GuestSource.CONTACTS, project)
         assertEquals("Rajesh Patel", g.name)
         assertEquals("+919876543210", g.e164)
-        assertEquals(listOf("w", "m"), ProjectLogic.functionsFor(project, g).map { it.id })
         assertFalse(g.reviewed)
     }
 
@@ -198,30 +193,17 @@ class ProjectLogicTest {
         assertTrue(ProjectLogic.ISSUE_NOT_ON_WHATSAPP in dIssues)
     }
 
-    @Test fun messageUsesEarliestInvitedFunction() {
-        val g = ProjectLogic.makeGuest("Raj Shah", "9876543210", true, GuestSource.MANUAL, project).copy(functionIds = setOf("w"))
+    @Test fun messageFillsNameDateAndOwnTags() {
+        val g = ProjectLogic.makeGuest("Raj Shah", "9876543210", true, GuestSource.MANUAL, project)
         val vars = ProjectLogic.messageVars(project, g)
+        assertEquals("Raj Shah", vars["name"])
         assertEquals("Rita & Parth", vars["couple"])
-        assertEquals("Wedding", vars["functions"])
         assertEquals("21 December 2026", vars["date"])
         assertEquals("Shubh Banquet, Surat", vars["venue"])
-        val all = ProjectLogic.messageVars(project, g.copy(functionIds = null))
-        assertEquals("20 December 2026", all["date"])
-        assertEquals("Shah family", all["host"])
-    }
-
-    @Test fun groupsDecideFunctionsAndPersons() {
-        val friends = Group(id = "f", name = "Friends", persons = "2", functionIds = setOf("w"))
-        val p = project.copy(groups = listOf(friends))
-        val g = ProjectLogic.makeGuest("Raj Shah", "9876543210", true, GuestSource.MANUAL, p).copy(groupId = "f")
-        assertEquals(listOf("w"), ProjectLogic.functionsFor(p, g).map { it.id })
-        assertEquals("2", ProjectLogic.messageVars(p, g)["persons"])
-        // A choice made for one guest wins over the group.
-        assertEquals(listOf("m"), ProjectLogic.functionsFor(p, g.copy(functionIds = setOf("m"))).map { it.id })
-        assertEquals("Whole family", ProjectLogic.personsFor(p, g.copy(persons = "Whole family")))
-        val slot = TextSlot("p", SlotKind.PERSONS, "Persons", 0.5f, 0.5f, 0.3f, 0.03f, 0, defaultValue = "Family")
-        assertEquals("2", ProjectLogic.slotText(p, slot, g, "x"))
-        assertEquals("Family", ProjectLogic.slotText(p, slot, g.copy(groupId = null), "x"))
+        assertEquals("Shah family", vars["host"])
+        // A tag used twice is filled both times; a tag without a value is listed as missing.
+        assertEquals("Raj Shah and Raj Shah", Templates.render("{name} and {name}", vars))
+        assertEquals(listOf("dress_code"), ProjectLogic.tagsMissingValues(project, "Dear {name}, {date}, {dress_code}"))
     }
 
     @Test fun editsForOneGuestLeaveTheTemplateAlone() {
@@ -296,14 +278,12 @@ class StorageTest {
         val p = base.copy(
             card = CardInfo(1500, 2100, "card.jpg", 3),
             namePlaced = true,
-            slots = listOf(TextSlot.defaultName(), TextSlot("extra-1", SlotKind.PERSONS, "Persons", 0.5f, 0.4f, 0.3f, 0.03f, 0xFF000000.toInt(), defaultValue = "Family")),
-            functions = listOf(EventFunction(id = "w", name = "Wedding", date = null, dateText = "Magshar sud 5")),
-            groups = listOf(Group(id = "g", name = "Friends", persons = "2", functionIds = setOf("w"))),
+            slots = listOf(TextSlot.defaultName(), TextSlot("extra-1", SlotKind.EXTRA, "Note", 0.5f, 0.4f, 0.3f, 0.03f, 0xFF000000.toInt(), defaultValue = "Family")),
             tagValues = mapOf("couple" to "Rita & Parth", "dress_code" to "Red"),
             guests = listOf(
-                g.copy(groupId = "g", cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*", slotTweaks = mapOf("name" to SlotTweak(0.4f, 0.6f, 0.5f, 0.03f)),
+                g.copy(cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*", slotTweaks = mapOf("name" to SlotTweak(0.4f, 0.6f, 0.5f, 0.03f)),
                     extraSlots = listOf(TextSlot("own-1", SlotKind.EXTRA, "Text 1", 0.5f, 0.7f, 0.6f, 0.03f, 0, defaultValue = "With love"))),
-                g.copy(id = "2", functionIds = setOf("w"), persons = "4"),
+                g.copy(id = "2"),
             ),
         )
         val back = ProjectJson.fromJson(ProjectJson.toJson(p))
@@ -318,10 +298,23 @@ class StorageTest {
         val p = ProjectJson.fromJson(v2)
         assertEquals("Rita & Parth", p.tagValues["couple"])
         assertEquals("Shah family", p.tagValues["host"])
-        assertNull(p.guests[0].functionIds)
         assertTrue(p.guests[0].cardOverrides.isEmpty())
-        assertEquals(emptySet<String>(), p.guests[1].functionIds)
         assertEquals(mapOf("e" to "2"), p.guests[1].cardOverrides)
+    }
+
+    @Test fun oldFunctionsAndGroupsBecomeTagValues() {
+        val old = """{"version":4,"step":"FUNCTIONS",
+            "functions":[{"id":"r","name":"Reception","date":"2026-12-22"},{"id":"w","name":"Wedding","date":"2026-12-21","venue":"Shubh Banquet","address":"Surat"}],
+            "groups":[{"id":"g","name":"Friends","persons":"2","functionIds":["w"]}],
+            "slots":[{"id":"name","kind":"NAME"},{"id":"p","kind":"PERSONS","defaultValue":"Family"}],
+            "guests":[{"id":"a","name":"Raj","groupId":"g","functionIds":["w"],"persons":"4"}],
+            "message":{"language":"en","body":"Dear {name}"}}"""
+        val p = ProjectJson.fromJson(old)
+        assertEquals(Step.MESSAGE, p.step)
+        assertEquals("2026-12-21", p.tagValues["date"])
+        assertEquals("Shubh Banquet, Surat", p.tagValues["venue"])
+        assertEquals(listOf(SlotKind.NAME), p.slots.map { it.kind })
+        assertEquals("Raj", p.guests.single().name)
     }
 }
 
@@ -343,8 +336,9 @@ class ReadingTest {
         assertEquals(0.225f, name.y, 0.001f)
         assertEquals(0.8f, name.width, 0.001f)
         assertEquals(0.08f, name.size, 0.001f)
-        assertEquals("સહપરિવાર", out.extraSlots.single().defaultValue)
-        assertEquals(SlotKind.PERSONS, out.extraSlots.single().kind)
+        // "Number of persons" blanks stay as printed; only the name is written per guest.
+        assertTrue(out.extraSlots.isEmpty())
+        assertEquals("2026-12-21", out.tagValues["date"])
         assertEquals(Lang.GU, out.message.language)
         assertEquals("રીટા & પાર્થ", out.tagValues["couple"])
     }

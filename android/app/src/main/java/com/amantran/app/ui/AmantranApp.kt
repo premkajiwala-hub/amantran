@@ -83,7 +83,6 @@ import com.amantran.app.ui.components.BusyDialog
 import com.amantran.app.ui.components.LocalSnackbar
 import com.amantran.app.ui.screens.CardScreen
 import com.amantran.app.ui.screens.ContactPickerScreen
-import com.amantran.app.ui.screens.FunctionsScreen
 import com.amantran.app.ui.screens.GuestsScreen
 import com.amantran.app.ui.screens.MessageScreen
 import com.amantran.app.ui.screens.NamePlacerScreen
@@ -155,7 +154,7 @@ fun blocker(project: Project, step: Step): String? = when (step) {
         else -> null
     }
     Step.GUESTS -> if (project.guests.isEmpty()) t("Add at least one guest", "कम से कम एक मेहमान जोड़ें", "ઓછામાં ઓછો એક મહેમાન ઉમેરો") else null
-    Step.NAMES, Step.FUNCTIONS -> null
+    Step.NAMES -> null
     Step.MESSAGE -> when {
         project.message.body.isBlank() -> t("Write a message", "संदेश लिखें", "સંદેશ લખો")
         ProjectLogic.tagsMissingValues(project).isNotEmpty() -> {
@@ -230,7 +229,6 @@ private fun StepsScaffold(vm: AppController, project: Project) {
                 Step.CARD -> CardScreen(vm, project)
                 Step.GUESTS -> GuestsScreen(vm, project)
                 Step.NAMES -> NamesScreen(vm, project)
-                Step.FUNCTIONS -> FunctionsScreen(vm, project)
                 Step.MESSAGE -> MessageScreen(vm, project)
                 Step.SEND -> SendScreen(vm, project)
             }

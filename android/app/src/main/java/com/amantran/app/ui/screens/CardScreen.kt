@@ -71,7 +71,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
-import com.amantran.app.model.EventFunction
 import com.amantran.app.model.Lang
 import com.amantran.app.model.MessageSettings
 import com.amantran.app.model.Project
@@ -147,7 +146,7 @@ fun CardScreen(vm: AppController, project: Project) {
             }
 
             Text(
-                t("Next, add your guests. Functions, dates and groups are on the Functions & groups step; the couple's names and other details go in the message.", "अब मेहमान जोड़ें। समारोह, तारीखें और समूह \"समारोह और समूह\" चरण में हैं; दंपती के नाम और बाकी विवरण संदेश में जाते हैं।", "હવે મહેમાનો ઉમેરો. પ્રસંગો, તારીખો અને જૂથો \"પ્રસંગો અને જૂથો\" પગલામાં છે; દંપતીનાં નામ અને બાકીની વિગતો સંદેશમાં જાય છે."),
+                t("Next, add your guests. The date and other details go in the message.", "अब मेहमान जोड़ें। तारीख और दूसरी जानकारी संदेश में जाती है।", "હવે મહેમાનો ઉમેરો. તારીખ અને બીજી વિગતો સંદેશમાં જાય છે."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -157,98 +156,6 @@ fun CardScreen(vm: AppController, project: Project) {
 
 }
 
-private val PRESETS = listOf(
-    "Ganesh Sthapana", "Mandap Muhurat", "Mehendi", "Haldi", "Mameru", "Sangeet", "Garba", "Wedding", "Reception",
-    "ગણેશ સ્થાપના", "મંડપ મુહૂર્ત", "મહેંદી", "પીઠી", "મામેરું", "રાસ ગરબા", "શુભ લગ્ન", "સત્કાર સમારંભ",
-)
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun FunctionDialog(initial: EventFunction, onSave: (EventFunction) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(initial.name) }
-    var date by remember { mutableStateOf(initial.date) }
-    var dateText by remember { mutableStateOf(initial.dateText) }
-    var time by remember { mutableStateOf(initial.time) }
-    var venue by remember { mutableStateOf(initial.venue) }
-    var address by remember { mutableStateOf(initial.address) }
-    var pickDate by remember { mutableStateOf(false) }
-    var pickTime by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial.name.isEmpty()) t("Add function", "समारोह जोड़ें", "પ્રસંગ ઉમેરો") else t("Edit function", "समारोह बदलें", "પ્રસંગ બદલો")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(t("Function", "समारोह", "પ્રસંગ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PRESETS.forEach { p -> AssistChip(onClick = { name = p }, label = { Text(p) }) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.DateRange, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(date?.let { ProjectLogic.formatDate(it, Lang.EN) } ?: t("Pick date", "तारीख चुनें", "તારીખ પસંદ કરો"))
-                    }
-                    if (date != null) IconButton(onClick = { date = null }) { Icon(Icons.Filled.Close, contentDescription = t("Clear date", "तारीख हटाएँ", "તારીખ કાઢો")) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickTime = true }, modifier = Modifier.weight(1f)) {
-                        Text(if (time.isNotEmpty()) ProjectLogic.formatTime(time, Lang.EN) else t("Pick time (optional)", "समय चुनें (वैकल्पिक)", "સમય પસંદ કરો (વૈકલ્પિક)"))
-                    }
-                    if (time.isNotEmpty()) IconButton(onClick = { time = "" }) { Icon(Icons.Filled.Close, contentDescription = t("Clear time", "समय हटाएँ", "સમય કાઢો")) }
-                }
-                OutlinedTextField(
-                    value = dateText,
-                    onValueChange = { dateText = it },
-                    label = { Text(t("Date as written (optional)", "कार्ड पर लिखी तारीख (वैकल्पिक)", "કાર્ડ પર લખેલી તારીખ (વૈકલ્પિક)")) },
-                    supportingText = { Text(t("E.g. a tithi like \"Magshar sud 5\". Used when no date is picked.", "जैसे तिथि \"मार्गशीर्ष शुक्ल 5\"। तब काम आती है जब तारीख न चुनी हो।", "જેમ કે તિથિ \"માગશર સુદ 5\". તારીખ પસંદ ન કરી હોય ત્યારે વપરાય છે.")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(value = venue, onValueChange = { venue = it }, label = { Text(t("Venue", "स्थान", "સ્થળ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(t("Place / address", "जगह / पता", "જગ્યા / સરનામું")) }, modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = { onSave(initial.copy(name = name.trim(), date = date, dateText = dateText.trim(), time = time, venue = venue.trim(), address = address.trim())) },
-            ) { Text(t("Save", "सहेजें", "સાચવો")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
-    )
-
-    if (pickDate) {
-        val initialMillis = date?.let { runCatching { LocalDate.parse(it).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull() }
-        val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }
-                    pickDate = false
-                }) { Text(t("OK", "ठीक है", "બરાબર")) }
-            },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
-        ) { DatePicker(state = state) }
-    }
-    if (pickTime) {
-        val parts = time.split(":").mapNotNull { it.toIntOrNull() }
-        val state = rememberTimePickerState(initialHour = parts.getOrNull(0) ?: 19, initialMinute = parts.getOrNull(1) ?: 0, is24Hour = false)
-        AlertDialog(
-            onDismissRequest = { pickTime = false },
-            title = { Text(t("Start time", "शुरू होने का समय", "શરૂ થવાનો સમય")) },
-            text = { TimePicker(state = state) },
-            confirmButton = {
-                TextButton(onClick = {
-                    time = "%02d:%02d".format(state.hour, state.minute)
-                    pickTime = false
-                }) { Text(t("OK", "ठीक है", "બરાબર")) }
-            },
-            dismissButton = { TextButton(onClick = { pickTime = false }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
-        )
-    }
-}
 
 /** A PDF with several pages: the host taps the page that has the name blank. */
 @Composable
