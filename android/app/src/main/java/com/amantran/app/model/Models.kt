@@ -152,13 +152,18 @@ data class Guest(
     val persons: String? = null,
     /** Text changed on this guest's card only, by slot id. Never changes the template. */
     val cardOverrides: Map<String, String> = emptyMap(),
+    /** Text boxes moved or resized on this guest's card only, by slot id. */
+    val slotTweaks: Map<String, SlotTweak> = emptyMap(),
     /** This guest's message, edited for them alone; null uses the message template. */
     val messageOverride: String? = null,
     val sendStatus: SendStatus = SendStatus.PENDING,
     val sentAt: Long? = null,
 ) {
-    val editedForThisGuest: Boolean get() = cardOverrides.isNotEmpty() || messageOverride != null
+    val editedForThisGuest: Boolean get() = cardOverrides.isNotEmpty() || slotTweaks.isNotEmpty() || messageOverride != null
 }
+
+/** Where a text box sits on one guest's card when moved for them alone; fractions, as in [TextSlot]. */
+data class SlotTweak(val x: Float, val y: Float, val width: Float, val size: Float)
 
 /** Guests invited the same way: to the same functions, with the same number of people. */
 data class Group(

@@ -115,7 +115,7 @@ fun CardScreen(vm: AppController, project: Project) {
                 )
             }
         } else {
-            val sample = ProjectLogic.longestName(project) ?: "Shri Rameshbhai Patel & Family"
+            val sample = ProjectLogic.longestName(project) ?: AppController.SAMPLE_NAME
             Section(title = "Your card", subtitle = card.fileName) {
                 SlotCanvas(preview = bmp, slots = project.slots, texts = vm.texts(project, null, sample), modifier = Modifier.clickable { vm.openOverlay(Overlay.PLACE_NAME) })
                 if (project.namePlaced) {

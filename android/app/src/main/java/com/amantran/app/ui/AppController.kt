@@ -74,6 +74,13 @@ sealed interface ContactsState {
  * process (not just the screen), so the Next-guest bubble keeps working while WhatsApp is open.
  */
 class AppController(private val app: Application) {
+    companion object {
+        /** What the name box says before there are guests: where to put it, not a made-up name. */
+        const val PLACE_HINT = "Drag me to the name blank"
+        /** The name on previews of the card before any guests are added. */
+        const val SAMPLE_NAME = "Guest's name"
+    }
+
     private val context: Application get() = app
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = ProjectStore(app)
@@ -461,7 +468,7 @@ class AppController(private val app: Application) {
         bitmap
     }
 
-    fun texts(project: Project, guest: Guest?, sampleName: String = "Shri Rameshbhai Patel"): Map<String, String> =
+    fun texts(project: Project, guest: Guest?, sampleName: String = SAMPLE_NAME): Map<String, String> =
         project.slots.associate { it.id to ProjectLogic.slotText(project, it, guest, sampleName) }
 
     /** Draws one guest's card at full size and saves it for WhatsApp. */
@@ -474,7 +481,7 @@ class AppController(private val app: Application) {
             }
             val p = _project.value
             withContext(Dispatchers.Default) {
-                val drawn = CardPainter.render(context, card, p.slots, texts(p, guest))
+                val drawn = CardPainter.render(context, card, ProjectLogic.slotsFor(p, guest), texts(p, guest))
                 try {
                     WhatsApp.writeCard(context, drawn)
                 } finally {
@@ -498,7 +505,7 @@ class AppController(private val app: Application) {
         val p = _project.value
         return withContext(Dispatchers.Default) {
             try {
-                CardPainter.render(context, base, p.slots, texts(p, guest))
+                CardPainter.render(context, base, ProjectLogic.slotsFor(p, guest), texts(p, guest))
             } catch (_: Throwable) {
                 null
             }

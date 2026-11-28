@@ -43,6 +43,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import com.amantran.app.ui.components.MessageBubble
+import com.amantran.app.model.SlotTweak
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -224,9 +229,12 @@ fun ConfirmSentDialog(name: String, onAnswer: (Boolean) -> Unit) {
  */
 @Composable
 private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, onDismiss: () -> Unit) {
+    val preview by vm.preview.collectAsStateWithLifecycle()
     val slotTexts = remember(guest.id) {
         project.slots.associate { it.id to mutableStateOf(ProjectLogic.slotText(project, it, guest, guest.name)) }
     }
+    val tweaks = remember(guest.id) { mutableStateMapOf<String, SlotTweak>().apply { putAll(guest.slotTweaks) } }
+    var selectedSlot by remember(guest.id) { mutableStateOf(project.nameSlot?.id ?: project.slots.firstOrNull()?.id) }
     var message by remember(guest.id) { mutableStateOf(TextFieldValue(ProjectLogic.messageFor(project, guest))) }
 
     fun edited(): Guest = guest.copy(
@@ -234,8 +242,12 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
             val text = slotTexts.getValue(s.id).value
             if (text == ProjectLogic.templateSlotText(project, s, guest)) null else s.id to text
         }.toMap(),
+        slotTweaks = tweaks.toMap(),
         messageOverride = message.text.takeIf { it != ProjectLogic.templateMessageFor(project, guest) },
     )
+
+    /** Where a box is now on this guest's card: moved for them, or as the template has it. */
+    fun place(id: String): SlotTweak? = tweaks[id] ?: project.slots.firstOrNull { it.id == id }?.let { SlotTweak(it.x, it.y, it.width, it.size) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -245,26 +257,61 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                     Text("Edit for ${guest.name}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Button(onClick = {
                         val g = edited()
-                        vm.updateGuest(guest.id) { it.copy(cardOverrides = g.cardOverrides, messageOverride = g.messageOverride) }
+                        vm.updateGuest(guest.id) { it.copy(cardOverrides = g.cardOverrides, slotTweaks = g.slotTweaks, messageOverride = g.messageOverride) }
                         onDismiss()
                     }) { Text("Save") }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Banner("Changes here are for ${guest.name} only. Your template and other guests stay the same.")
-                    Section(title = "Their card") {
-                        project.slots.forEach { s ->
-                            val state = slotTexts.getValue(s.id)
-                            OutlinedTextField(value = state.value, onValueChange = { state.value = it }, label = { Text(s.label) }, modifier = Modifier.fillMaxWidth())
+                    Section(title = "Their card", subtitle = "Drag the text to move it on this card, or tap where it should go.") {
+                        val current = edited()
+                        val bmp = preview
+                        if (bmp != null) {
+                            SlotCanvas(
+                                preview = bmp,
+                                slots = ProjectLogic.slotsFor(project, current),
+                                texts = project.slots.associate { it.id to slotTexts.getValue(it.id).value },
+                                selectedId = selectedSlot,
+                                onSelect = { selectedSlot = it },
+                                onMove = { id, dx, dy ->
+                                    place(id)?.let { t -> tweaks[id] = t.copy(x = (t.x + dx).coerceIn(0f, 1f), y = (t.y + dy).coerceIn(0f, 1f)) }
+                                },
+                                onTap = { fx, fy ->
+                                    val id = selectedSlot ?: return@SlotCanvas
+                                    place(id)?.let { t -> tweaks[id] = t.copy(x = fx.coerceIn(0f, 1f), y = fy.coerceIn(0f, 1f)) }
+                                },
+                            )
                         }
+                        if (project.slots.size > 1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                project.slots.forEach { s ->
+                                    FilterChip(selected = s.id == selectedSlot, onClick = { selectedSlot = s.id }, label = { Text(s.label) })
+                                }
+                            }
+                        }
+                        selectedSlot?.let { id ->
+                            val state = slotTexts.getValue(id)
+                            val label = project.slots.firstOrNull { it.id == id }?.label.orEmpty()
+                            OutlinedTextField(value = state.value, onValueChange = { state.value = it }, label = { Text("$label on this card") }, modifier = Modifier.fillMaxWidth())
+                            place(id)?.let { t ->
+                                Text("Text size", style = MaterialTheme.typography.bodyMedium)
+                                Slider(value = t.size.coerceIn(0.012f, 0.12f), onValueChange = { v -> tweaks[id] = t.copy(size = v) }, valueRange = 0.012f..0.12f)
+                                Text("Width of the box", style = MaterialTheme.typography.bodyMedium)
+                                Slider(value = t.width.coerceIn(0.1f, 1f), onValueChange = { v -> tweaks[id] = t.copy(width = v) }, valueRange = 0.1f..1f)
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            tweaks.clear()
+                            project.slots.forEach { s -> slotTexts.getValue(s.id).value = ProjectLogic.templateSlotText(project, s, guest) }
+                        }) { Text("Reset card to the template") }
                     }
                     Section(title = "Their message") {
                         FormattedMessageField(value = message, onChange = { message = it })
+                        MessageBubble(message.text)
+                        OutlinedButton(onClick = { message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest)) }) {
+                            Text("Reset message to the template")
+                        }
                     }
-                    Section(title = "Preview") { GuestPreview(vm, project, edited()) }
-                    OutlinedButton(onClick = {
-                        project.slots.forEach { s -> slotTexts.getValue(s.id).value = ProjectLogic.templateSlotText(project, s, guest) }
-                        message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest))
-                    }) { Text("Reset to the template") }
                 }
             }
         }

@@ -230,7 +230,7 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
     val preview by vm.preview.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf(project.nameSlot?.id ?: "name") }
     val longest = ProjectLogic.longestName(project)
-    var sample by rememberSaveable { mutableStateOf(longest ?: "Shri Rameshbhai Patel & Family") }
+    var sample by rememberSaveable { mutableStateOf(longest ?: AppController.PLACE_HINT) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var focus by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
     var pickingColor by remember { mutableStateOf(false) }
@@ -349,6 +349,7 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (longest != null) AssistChip(onClick = { sample = longest }, label = { Text("Longest guest name") })
+                    if (longest == null) AssistChip(onClick = { sample = "Shri Rameshbhai Patel & Family" }, label = { Text("Long name") })
                     AssistChip(onClick = { sample = "Raj Shah" }, label = { Text("Short name") })
                     AssistChip(onClick = { sample = "શ્રી રમેશભાઈ પટેલ" }, label = { Text("ગુજરાતી") })
                 }

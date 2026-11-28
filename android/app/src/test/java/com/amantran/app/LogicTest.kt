@@ -20,6 +20,7 @@ import com.amantran.app.model.Lang
 import com.amantran.app.model.NameFlag
 import com.amantran.app.model.NumberStatus
 import com.amantran.app.model.SlotKind
+import com.amantran.app.model.SlotTweak
 import com.amantran.app.model.TextSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -230,6 +231,14 @@ class ProjectLogicTest {
         assertEquals("Rajubhai", ProjectLogic.slotText(project, name, edited, "x"))
         assertEquals("Raj Shah", ProjectLogic.templateSlotText(project, name, edited))
         assertTrue(edited.editedForThisGuest)
+
+        // Moving the name on one guest's card leaves the template where it was.
+        val withName = project.copy(slots = listOf(name))
+        val moved = g.copy(slotTweaks = mapOf("name" to SlotTweak(0.4f, 0.6f, 0.5f, 0.03f)))
+        assertTrue(moved.editedForThisGuest)
+        assertEquals(0.6f, ProjectLogic.slotsFor(withName, moved).single().y, 0.0001f)
+        assertEquals(name.y, ProjectLogic.slotsFor(withName, g).single().y, 0.0001f)
+        assertEquals(name.y, withName.slots.single().y, 0.0001f)
     }
 
     @Test fun findsTagsWithoutValues() {
@@ -282,7 +291,7 @@ class StorageTest {
             groups = listOf(Group(id = "g", name = "Friends", persons = "2", functionIds = setOf("w"))),
             tagValues = mapOf("couple" to "Rita & Parth", "dress_code" to "Red"),
             guests = listOf(
-                g.copy(groupId = "g", cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*"),
+                g.copy(groupId = "g", cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*", slotTweaks = mapOf("name" to SlotTweak(0.4f, 0.6f, 0.5f, 0.03f))),
                 g.copy(id = "2", functionIds = setOf("w"), persons = "4"),
             ),
         )
