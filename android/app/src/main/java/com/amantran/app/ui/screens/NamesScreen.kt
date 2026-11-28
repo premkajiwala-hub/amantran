@@ -88,7 +88,6 @@ fun NamesScreen(vm: AppController, project: Project) {
                         vm.update { p -> p.copy(guests = p.guests.map { g -> if (ProjectLogic.guestIssues(g, p.guests).none { it in ProjectLogic.BLOCKING }) g.copy(reviewed = true) else g }) }
                     }) { Text(t("Mark the rest as checked", "बाकी सबको जाँचा हुआ मानें", "બાકીના બધાને તપાસેલા ગણો")) }
                 }
-                ScriptSection(vm, project)
                 if (shown.isEmpty()) Banner(if (onlyLook) t("All names checked.", "सारे नाम जाँच लिए गए।", "બધાં નામ તપાસાઈ ગયાં.") else t("No guests yet.", "अभी कोई मेहमान नहीं।", "હજી કોઈ મહેમાન નથી."), tone = Tone.GOOD)
             }
         }
@@ -108,25 +107,6 @@ fun NamesScreen(vm: AppController, project: Project) {
                 onRemove = { vm.removeGuest(id); editingId = null },
                 onDismiss = { editingId = null },
             )
-        }
-    }
-}
-
-@Composable
-private fun ScriptSection(vm: AppController, project: Project) {
-    Section(
-        title = t("Names in Gujarati or Hindi", "गुजराती या हिन्दी में नाम", "ગુજરાતી કે હિન્દીમાં નામ"),
-        subtitle = t("For messages in Gujarati or Hindi, write every name in that script so it doesn't show in English. Free, on this phone; check them after.", "गुजराती या हिन्दी संदेश के लिए हर नाम उसी लिपि में लिखें ताकि अंग्रेज़ी में न दिखे। मुफ़्त, इसी फ़ोन पर; बाद में जाँच लें।", "ગુજરાતી કે હિન્દી સંદેશ માટે દરેક નામ તે જ લિપિમાં લખો જેથી અંગ્રેજીમાં ન દેખાય. મફત, આ જ ફોન પર; પછી તપાસી લો."),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { vm.convertNames(Lang.GU) }) { Text("ગુજરાતી") }
-            OutlinedButton(onClick = { vm.convertNames(Lang.HI) }) { Text("हिन्दी") }
-            if (project.guests.any { it.latinName != null }) TextButton(onClick = vm::restoreLatinNames) { Text(t("Back to English", "वापस अंग्रेज़ी में", "પાછા અંગ્રેજીમાં")) }
-        }
-        val gu = project.guests.count { it.nativeNames[Lang.GU] != null }
-        val hi = project.guests.count { it.nativeNames[Lang.HI] != null }
-        if (gu + hi > 0) {
-            Text(t("Written so far: ${gu} in ગુજરાતી, ${hi} in हिन्दी. Tap a guest to correct a spelling.", "अब तक: ${gu} ગુજરાતી में, ${hi} हिन्दी में। वर्तनी सुधारने के लिए मेहमान पर टैप करें।", "અત્યાર સુધી: ${gu} ગુજરાતીમાં, ${hi} हिन्दीમાં. જોડણી સુધારવા મહેમાન પર ટૅપ કરો."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
