@@ -19,9 +19,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import androidx.compose.material3.AssistChip
 import com.amantran.app.ui.components.Tone
 import com.amantran.app.ui.components.Banner
@@ -59,9 +68,6 @@ import com.amantran.app.ui.components.ConfirmDialog
 import com.amantran.app.ui.components.FormattedMessageField
 import com.amantran.app.ui.components.MessageBubble
 import com.amantran.app.ui.components.Section
-
-/** What the host is doing with a tag: inserting it into the message, or just setting its value. */
-private data class TagRequest(val key: String, val insert: Boolean)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -154,8 +160,10 @@ fun MessageScreen(vm: AppController, project: Project) {
 @Composable
 private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Guest) {
     var field by remember { mutableStateOf(TextFieldValue(project.message.body)) }
-    var request by remember { mutableStateOf<TagRequest?>(null) }
+    // Picking a date: true when the {date} tag should also go into the message afterwards.
+    var pickingDate by remember { mutableStateOf<Boolean?>(null) }
     var addingOwn by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
 
     fun push(v: TextFieldValue) {
         field = v
@@ -168,20 +176,22 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
         push(TextFieldValue(field.text.replaceRange(sel.min, sel.max, token), TextRange(sel.min + token.length)))
     }
 
-    Section(title = t("Message", "संदेश", "સંદેશ"), subtitle = t("Words in {curly brackets} are tags: each one is replaced for every guest. Tap a tag below to see what it does.", "{मोटे कोष्ठक} वाले शब्द टैग हैं: हर मेहमान के लिए बदल जाते हैं। नीचे किसी टैग पर टैप करके देखें वह क्या करता है।", "{કૌંસ} વાળા શબ્દો ટૅગ છે: દરેક મહેમાન માટે બદલાય છે. નીચે કોઈ ટૅગ પર ટૅપ કરીને જુઓ તે શું કરે છે.")) {
+    val ownKeys = project.tagValues.keys.filter { it != "name" && it != "date" }
+
+    Section(title = t("Message", "संदेश", "સંદેશ"), subtitle = t("Words in {curly brackets} are tags: each one is filled in for every guest.", "{कोष्ठक} वाले शब्द टैग हैं: हर मेहमान के लिए भर जाते हैं।", "{કૌંસ} વાળા શબ્દો ટૅગ છે: દરેક મહેમાન માટે ભરાઈ જાય છે.")) {
         FormattedMessageField(
             value = field,
             onChange = ::push,
         )
-        Text(t("Insert a tag", "टैग डालें", "ટૅગ ઉમેરો"), style = MaterialTheme.typography.labelLarge)
+        Text(t("Insert a tag where the cursor is", "कर्सर की जगह टैग डालें", "કર્સરની જગ્યાએ ટૅગ ઉમેરો"), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Templates.PLACEHOLDERS.forEach { ph ->
-                // A tag already in the message only needs its value; tapping it doesn't add a copy.
-                AssistChip(onClick = { request = TagRequest(ph.key, insert = ph.key !in Templates.tagsIn(field.text)) }, label = { Text(ph.label) })
-            }
-            project.tagValues.keys.filter { Templates.placeholder(it) == null }.forEach { k ->
-                AssistChip(onClick = { request = TagRequest(k, insert = k !in Templates.tagsIn(field.text)) }, label = { Text("{$k}") })
-            }
+            AssistChip(onClick = { insertTag("name") }, label = { Text(t("Guest's name", "मेहमान का नाम", "મહેમાનનું નામ")) })
+            AssistChip(
+                onClick = { if (ProjectLogic.cleanDate(project.tagValues["date"]) != null) insertTag("date") else pickingDate = true },
+                label = { Text(t("Date", "तारीख", "તારીખ")) },
+                leadingIcon = { Icon(Icons.Filled.DateRange, null, Modifier.size(16.dp)) },
+            )
+            ownKeys.forEach { k -> AssistChip(onClick = { insertTag(k) }, label = { Text(ownLabel(k)) }) }
             AssistChip(onClick = { addingOwn = true }, label = { Text(t("Your own", "अपना", "પોતાનું")) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
         }
         TextButton(onClick = {
@@ -191,20 +201,25 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
         }) { Text(t("Reset to the ready-made message", "तैयार संदेश पर लौटें", "તૈયાર સંદેશ પર પાછા જાઓ")) }
     }
 
-    TagValuesSection(project, field.text, onEdit = { request = TagRequest(it, insert = false) })
+    TagValuesSection(project, field.text, onEdit = { key -> if (key == "date") pickingDate = false else editing = key })
 
-    request?.let { r ->
-        TagDialog(
-            project = project,
-            key = r.key,
-            sampleGuest = sampleGuest,
-            insert = r.insert,
-            onDone = { value ->
-                if (value != null) vm.setTagValue(r.key, value)
-                if (r.insert) insertTag(r.key)
-                request = null
+    pickingDate?.let { insertAfter ->
+        DateTagPicker(
+            current = project.tagValues["date"],
+            onPick = { iso ->
+                vm.setTagValue("date", iso)
+                if (insertAfter) insertTag("date")
+                pickingDate = null
             },
-            onDismiss = { request = null },
+            onDismiss = { pickingDate = null },
+        )
+    }
+    editing?.let { key ->
+        ValueDialog(
+            label = ownLabel(key),
+            initial = project.tagValues[key].orEmpty(),
+            onSave = { vm.setTagValue(key, it); editing = null },
+            onDismiss = { editing = null },
         )
     }
     if (addingOwn) {
@@ -220,32 +235,39 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
     }
 }
 
-/** Every tag used in the message, with what it will say, so nothing is left blank by mistake. */
+/** "{dress_code}" shown as "Dress code". */
+private fun ownLabel(key: String): String = key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+/** Every tag used in the message, with what it will say; tap one to change its value. */
 @Composable
 private fun TagValuesSection(project: Project, body: String, onEdit: (String) -> Unit) {
-    val tags = Templates.tagsIn(body)
+    val tags = Templates.tagsIn(body).filter { it != "name" }
     if (tags.isEmpty()) return
     val missing = ProjectLogic.tagsMissingValues(project, body).toSet()
-    Section(title = t("Tags in your message", "आपके संदेश के टैग", "તમારા સંદેશના ટૅગ"), subtitle = t("Tap one to change its value.", "मान बदलने के लिए किसी पर टैप करें।", "કિંમત બદલવા કોઈ પર ટૅપ કરો.")) {
+    val lang = project.message.language
+    Section(title = t("Your details", "आपकी जानकारी", "તમારી વિગતો"), subtitle = t("The same for every guest. Tap one to change it.", "हर मेहमान के लिए एक जैसी। बदलने के लिए टैप करें।", "દરેક મહેમાન માટે સરખી. બદલવા ટૅપ કરો.")) {
         tags.forEachIndexed { i, key ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val ph = Templates.placeholder(key)
             val value = project.tagValues[key].orEmpty()
             val shows = when {
-                key in missing -> t("No value yet — tap to fill in", "अभी मान नहीं — भरने के लिए टैप करें", "હજી કિંમત નથી — ભરવા ટૅપ કરો")
-                ph != null && ph.auto && !(ph.fallbackValue && value.isNotBlank() && project.functions.isEmpty()) -> autoSummary(key, project)
+                key in missing -> if (key == "date") t("No date yet — tap to pick one", "अभी तारीख नहीं — चुनने के लिए टैप करें", "હજી તારીખ નથી — પસંદ કરવા ટૅપ કરો") else t("No value yet — tap to fill in", "अभी मान नहीं — भरने के लिए टैप करें", "હજી કિંમત નથી — ભરવા ટૅપ કરો")
+                key == "date" -> ProjectLogic.cleanDate(value)?.let { ProjectLogic.formatDate(it, lang) } ?: value
                 else -> value
             }
             Row(Modifier.fillMaxWidth().clickable { onEdit(key) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (key in missing) Icons.Filled.Warning else Icons.Filled.Info,
+                    when {
+                        key in missing -> Icons.Filled.Warning
+                        key == "date" -> Icons.Filled.DateRange
+                        else -> Icons.Filled.Edit
+                    },
                     null,
                     tint = if (key in missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("{$key}  ${ph?.label ?: t("Your own", "अपना", "પોતાનું")}", fontWeight = FontWeight.Medium)
+                    Text(if (key == "date") t("Date", "तारीख", "તારીખ") else ownLabel(key), fontWeight = FontWeight.Medium)
                     Text(shows, style = MaterialTheme.typography.bodySmall, color = if (key in missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -253,62 +275,35 @@ private fun TagValuesSection(project: Project, body: String, onEdit: (String) ->
     }
 }
 
-private fun autoSummary(key: String, project: Project): String = when (key) {
-    "name" -> t("Each guest's own name", "हर मेहमान का अपना नाम", "દરેક મહેમાનનું પોતાનું નામ")
-    "functions" -> t("Each guest's own functions", "हर मेहमान के अपने समारोह", "દરેક મહેમાનના પોતાના પ્રસંગો")
-    "date" -> t("Date of each guest's first function", "हर मेहमान के पहले समारोह की तारीख", "દરેક મહેમાનના પહેલા પ્રસંગની તારીખ")
-    "venue" -> t("Place of each guest's first function", "हर मेहमान के पहले समारोह का स्थान", "દરેક મહેમાનના પહેલા પ્રસંગનું સ્થળ")
-    "persons" -> t("From each guest's group", "हर मेहमान के समूह से", "દરેક મહેમાનના જૂથમાંથી")
-    else -> project.tagValues[key].orEmpty()
+/** A calendar for the {date} tag; the date is written in the message's language for each guest. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateTagPicker(current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val initial = ProjectLogic.cleanDate(current)?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+        ?: LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = state.selectedDateMillis != null,
+                onClick = { state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) } },
+            ) { Text(t("OK", "ठीक है", "બરાબર")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
+    ) {
+        DatePicker(state = state)
+    }
 }
 
-/**
- * Explains one tag in plain words, shows it replaced in a sample sentence, and asks for its
- * value when the host has to give one.
- */
 @Composable
-private fun TagDialog(project: Project, key: String, sampleGuest: Guest, insert: Boolean, onDone: (String?) -> Unit, onDismiss: () -> Unit) {
-    val ph = Templates.placeholder(key)
-    val needsValue = ph == null || !ph.auto || (ph.fallbackValue && project.functions.isEmpty())
-    var value by remember { mutableStateOf(project.tagValues[key].orEmpty()) }
-    val vars = ProjectLogic.messageVars(project.copy(tagValues = project.tagValues + (key to value)), sampleGuest)
-    val shown = vars[key].orEmpty().ifBlank { if (needsValue) "" else ph?.example.orEmpty() }
-    val sentence = when (key) {
-        "name" -> "Dear {name},"
-        "couple" -> "the wedding of {couple}"
-        "functions" -> "You're invited to {functions}."
-        "date" -> "starting {date}"
-        "venue" -> "at {venue}"
-        "persons" -> "Invited: {persons}"
-        "host" -> "— {host}"
-        else -> "… {$key} …"
-    }
+private fun ValueDialog(label: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var value by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(ph?.label ?: "{$key}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(ph?.description ?: t("Your own detail. Type it once; every message uses it.", "आपकी अपनी जानकारी। एक बार लिखें; हर संदेश में आएगी।", "તમારી પોતાની વિગત. એક વાર લખો; દરેક સંદેશમાં આવશે."))
-                if (needsValue) {
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { value = it },
-                        label = { Text(ph?.label ?: t("Value", "मान", "કિંમત")) },
-                        placeholder = { Text(ph?.example ?: "") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Text(t("Example", "उदाहरण", "ઉદાહરણ"), style = MaterialTheme.typography.labelLarge)
-                Text(t("In your message:  $sentence", "आपके संदेश में:  $sentence", "તમારા સંદેશમાં:  $sentence"), style = MaterialTheme.typography.bodyMedium)
-                MessageBubble(sentence.replace("{$key}", shown.ifBlank { "…" }))
-                if (needsValue && value.isBlank()) {
-                    Text(t("Without a value, this tag is left out of the message.", "मान के बिना यह टैग संदेश से हट जाएगा।", "કિંમત વિના આ ટૅગ સંદેશમાંથી નીકળી જશે."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onDone(if (needsValue) value.trim() else null) }) { Text(if (insert) t("Insert", "डालें", "ઉમેરો") else t("Save", "सहेजें", "સાચવો")) }
-        },
+        title = { Text(label) },
+        text = { OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(t("What it says", "इसमें क्या लिखा है", "આમાં શું લખ્યું છે")) }, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = { onSave(value.trim()) }) { Text(t("Save", "सहेजें", "સાચવો")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }
@@ -322,15 +317,12 @@ private fun OwnTagDialog(onAdd: (String, String) -> Unit, onDismiss: () -> Unit)
         title = { Text(t("Add your own detail", "अपनी जानकारी जोड़ें", "પોતાની વિગત ઉમેરો")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(t("For anything else you want in the message, like a dress code or a contact number. It's the same for every guest.", "संदेश में कुछ और चाहिए, जैसे ड्रेस कोड या संपर्क नंबर। यह हर मेहमान के लिए एक जैसा है।", "સંદેશમાં બીજું કંઈ જોઈએ, જેમ કે ડ્રેસ કોડ કે સંપર્ક નંબર. તે દરેક મહેમાન માટે સરખું છે."))
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(t("What it is", "यह क्या है", "આ શું છે")) }, placeholder = { Text(t("Dress code", "ड्रेस कोड", "ડ્રેસ કોડ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(t("What it says", "इसमें क्या लिखा है", "આમાં શું લખ્યું છે")) }, placeholder = { Text(t("Traditional", "पारंपरिक", "પરંપરાગત")) }, modifier = Modifier.fillMaxWidth())
-                if (label.isNotBlank()) {
-                    Text(t("It will appear in your message as {${Templates.keyFor(label)}}.", "यह आपके संदेश में {${Templates.keyFor(label)}} के रूप में आएगा।", "તે તમારા સંદેશમાં {${Templates.keyFor(label)}} તરીકે આવશે."), style = MaterialTheme.typography.bodySmall)
-                }
+                Text(t("Anything else for the message, like the venue or a dress code. It's the same for every guest, and you can use it as many times as you like.", "संदेश के लिए कुछ और, जैसे स्थान या ड्रेस कोड। यह हर मेहमान के लिए एक जैसा है, और आप इसे जितनी बार चाहें उपयोग कर सकते हैं।", "સંદેશ માટે બીજું કંઈ, જેમ કે સ્થળ કે ડ્રેસ કોડ. તે દરેક મહેમાન માટે સરખું છે, અને તમે તેને જેટલી વાર ઇચ્છો વાપરી શકો."))
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(t("What it is", "यह क्या है", "આ શું છે")) }, placeholder = { Text(t("Venue", "स्थान", "સ્થળ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(t("What it says", "इसमें क्या लिखा है", "આમાં શું લખ્યું છે")) }, placeholder = { Text("Shubh Banquet, Surat") }, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(enabled = label.isNotBlank() && value.isNotBlank(), onClick = { onAdd(label, value.trim()) }) { Text(t("Insert", "डालें", "ઉમેરો")) } },
+        confirmButton = { TextButton(enabled = label.isNotBlank() && value.isNotBlank() && Templates.keyFor(label) !in setOf("name", "date"), onClick = { onAdd(label, value.trim()) }) { Text(t("Insert", "डालें", "ઉમેરો")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }

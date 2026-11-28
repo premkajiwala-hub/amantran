@@ -19,13 +19,8 @@ data class Placeholder(
 /** The message that goes with each guest's card, with {tags} filled per guest. */
 object Templates {
     val PLACEHOLDERS = listOf(
-        Placeholder("name", "Guest's name", "Each guest's own name, as written on the Names step. Filled in for you.", "Bharatbhai Kajiwala", auto = true),
-        Placeholder("couple", "Couple", "The bride's and groom's names. Type them once; every message uses them.", "Rita & Parth", auto = false),
-        Placeholder("functions", "Their functions", "Only the functions this guest is invited to, from the Functions & groups step. Filled in for you.", "Mehendi, Wedding", auto = true),
-        Placeholder("date", "Date", "The date of the first function this guest is invited to. If you haven't added functions, type the date here.", "21 December 2026", auto = true, fallbackValue = true),
-        Placeholder("venue", "Venue", "The place of the guest's first function. If you haven't added functions, type the place here.", "Shubh Banquet, Surat", auto = true, fallbackValue = true),
-        Placeholder("persons", "Persons invited", "How many people of this guest's family are invited, from their group (e.g. \"whole family\" or \"2\"). Filled in for you.", "2", auto = true),
-        Placeholder("host", "Invited by", "Who is inviting, as you'd sign the message. Type it once.", "Shah family", auto = false),
+        Placeholder("name", "Guest's name", "Each guest's own name. Filled in for you.", "Bharatbhai Kajiwala", auto = true),
+        Placeholder("date", "Date", "The date you pick from the calendar, written in the message's language.", "21 December 2026", auto = false),
     )
 
     fun placeholder(key: String): Placeholder? = PLACEHOLDERS.firstOrNull { it.key == key }
@@ -35,26 +30,23 @@ object Templates {
         Lang.EN to listOf(
             "Dear {name},",
             "",
-            "With the blessings of our elders, we warmly invite you and your family to the wedding of {couple}, starting {date}.",
+            "With the blessings of our elders, we warmly invite you and your family to our celebration on {date}.",
             "",
             "Your invitation card is attached. We would love to have you with us. 🙏",
-            "— {host}",
         ).joinToString("\n"),
         Lang.HI to listOf(
             "प्रिय {name},",
             "",
-            "बड़ों के आशीर्वाद से, {couple} के शुभ विवाह में {date} से आप सपरिवार सादर आमंत्रित हैं।",
+            "बड़ों के आशीर्वाद से, {date} को हमारे शुभ अवसर पर आप सपरिवार सादर आमंत्रित हैं।",
             "",
             "निमंत्रण पत्र साथ में भेज रहे हैं। आपकी उपस्थिति हमारे लिए सौभाग्य होगी। 🙏",
-            "— {host}",
         ).joinToString("\n"),
         Lang.GU to listOf(
             "પ્રિય {name},",
             "",
-            "વડીલોના આશીર્વાદ સાથે, {couple} ના શુભ લગ્ન પ્રસંગે {date} થી આપને સહપરિવાર પધારવા અમારું હાર્દિક આમંત્રણ છે.",
+            "વડીલોના આશીર્વાદ સાથે, {date} ના રોજ અમારા શુભ પ્રસંગે આપને સહપરિવાર પધારવા અમારું હાર્દિક આમંત્રણ છે.",
             "",
             "આમંત્રણ પત્રિકા સાથે મોકલી છે. આપની હાજરી અમારા માટે આનંદની વાત હશે. 🙏",
-            "— {host}",
         ).joinToString("\n"),
     )
 

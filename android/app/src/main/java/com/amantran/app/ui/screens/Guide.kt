@@ -320,9 +320,9 @@ private fun stepHelp(step: Step): String = when (step) {
         "મહેંદી, લગ્ન જેવા પ્રસંગો અને પરિવાર, મિત્રો જેવા જૂથો ઉમેરો. દરેક જૂથ નક્કી કરે છે કે તેના મહેમાનો કયા પ્રસંગોમાં આમંત્રિત છે.",
     )
     Step.MESSAGE -> t(
-        "Pick a language and a ready-made message, or write your own. Tap a tag like Couple to fill in its value once for everyone.",
-        "भाषा और तैयार संदेश चुनें, या अपना लिखें। दंपती जैसे टैग पर टैप करके उसका मान सबके लिए एक बार भरें।",
-        "ભાષા અને તૈયાર સંદેશ પસંદ કરો, અથવા તમારો લખો. દંપતી જેવા ટૅગ પર ટૅપ કરીને તેની કિંમત બધા માટે એક વાર ભરો.",
+        "Pick a language and a ready-made message, or write your own. Tap Guest's name, Date or Your own to put a tag where the cursor is.",
+        "भाषा और तैयार संदेश चुनें, या अपना लिखें। कर्सर की जगह टैग डालने के लिए मेहमान का नाम, तारीख या अपना दबाएँ।",
+        "ભાષા અને તૈયાર સંદેશ પસંદ કરો, અથવા તમારો લખો. કર્સરની જગ્યાએ ટૅગ ઉમેરવા મહેમાનનું નામ, તારીખ કે પોતાનું દબાવો.",
     )
     Step.SEND -> t(
         "Tap Send Message on WhatsApp. Their chat opens with the card and message; press WhatsApp's Send, then Sent · next guest.",
