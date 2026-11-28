@@ -145,15 +145,15 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
         FormattedMessageField(
             value = field,
             onChange = ::push,
-            onNothingSelected = { vm.message("Select some words in the message first.") },
         )
         Text("Insert a tag", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Templates.PLACEHOLDERS.forEach { ph ->
-                AssistChip(onClick = { request = TagRequest(ph.key, insert = true) }, label = { Text(ph.label) })
+                // A tag already in the message only needs its value; tapping it doesn't add a copy.
+                AssistChip(onClick = { request = TagRequest(ph.key, insert = ph.key !in Templates.tagsIn(field.text)) }, label = { Text(ph.label) })
             }
             project.tagValues.keys.filter { Templates.placeholder(it) == null }.forEach { k ->
-                AssistChip(onClick = { request = TagRequest(k, insert = true) }, label = { Text("{$k}") })
+                AssistChip(onClick = { request = TagRequest(k, insert = k !in Templates.tagsIn(field.text)) }, label = { Text("{$k}") })
             }
             AssistChip(onClick = { addingOwn = true }, label = { Text("Your own") }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
         }

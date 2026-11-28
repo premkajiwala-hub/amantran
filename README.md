@@ -9,9 +9,13 @@ per guest.
    import a .vcf / .csv file.
 3. **Names:** names are cleaned ("Prem College" → "Prem"); odd names and duplicates are flagged; Shri, Smt.,
    bhai, ben and "& Family" are one tap. Optionally write names in Gujarati or Hindi letters (AI).
-4. **Functions:** untick functions a guest isn't invited to; fill the card's other blanks per guest.
-5. **Message:** English, Hindi or Gujarati, with `{name}` and other details filled per guest.
+4. **Functions & groups:** add functions, put guests in groups (Family, Friends…) that decide which functions
+   they're invited to and how many people are invited (whole family, 2…).
+5. **Message:** English, Hindi or Gujarati. Tags like `{name}` and `{couple}` explain themselves and ask for
+   their value; bold, italic and strikethrough use WhatsApp's own formatting.
 6. **Send:** WhatsApp opens on each guest's chat with their card and message ready; the host taps Send.
+   A floating panel over WhatsApp confirms "Sent" and opens the next guest. Any guest's card or message can
+   be edited for them alone.
 
 It's a native Android app (Kotlin, Jetpack Compose) plus an optional server function that reads cards with
 Claude. Without the server, the host places the name and types the details by hand.

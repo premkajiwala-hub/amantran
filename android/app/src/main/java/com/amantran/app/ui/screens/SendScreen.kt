@@ -150,15 +150,6 @@ fun SendScreen(vm: AppController, project: Project) {
                 )
             } else {
                 Section(title = "Next: ${current.name}", subtitle = current.phone) {
-                    GuestPreview(vm, project, current)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (current.editedForThisGuest) Pill("Edited for this guest", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { editingId = current.id }) {
-                            Icon(Icons.Filled.Edit, null, Modifier.padding(end = 6.dp))
-                            Text("Edit for this guest")
-                        }
-                    }
                     Button(
                         onClick = { open(current, direct = true) },
                         enabled = installed.isNotEmpty(),
@@ -178,6 +169,16 @@ fun SendScreen(vm: AppController, project: Project) {
                         OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.SKIPPED); chosenId = null }, modifier = Modifier.weight(1f)) { Text("Skip") }
                         OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.NOT_ON_WHATSAPP); chosenId = null }, modifier = Modifier.weight(1f)) { Text("Not on WhatsApp") }
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("What they'll get", style = MaterialTheme.typography.labelLarge)
+                        if (current.editedForThisGuest) Pill("Edited for this guest", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { editingId = current.id }) {
+                            Icon(Icons.Filled.Edit, null, Modifier.padding(end = 6.dp))
+                            Text("Edit")
+                        }
+                    }
+                    GuestPreview(vm, project, current)
                     TextButton(onClick = { open(current, direct = false) }, enabled = installed.isNotEmpty()) {
                         Text("Chat didn't open? Pick the chat myself")
                     }
@@ -257,7 +258,7 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                         }
                     }
                     Section(title = "Their message") {
-                        FormattedMessageField(value = message, onChange = { message = it }, onNothingSelected = { vm.message("Select some words in the message first.") })
+                        FormattedMessageField(value = message, onChange = { message = it })
                     }
                     Section(title = "Preview") { GuestPreview(vm, project, edited()) }
                     OutlinedButton(onClick = {

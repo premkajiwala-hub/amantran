@@ -13,7 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -58,18 +61,19 @@ private class WhatsAppLook(private val mark: Color, private val tag: Color, priv
 fun FormattedMessageField(
     value: TextFieldValue,
     onChange: (TextFieldValue) -> Unit,
-    onNothingSelected: () -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val look = remember(colors.primary) { WhatsAppLook(colors.outline, colors.primary, colors.primaryContainer.copy(alpha = 0.55f)) }
+    var nothingSelected by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WaFormat.Style.entries.forEach { style ->
                 FilledTonalButton(onClick = {
                     val edit = WaFormat.toggle(value.text, value.selection.start, value.selection.end, style)
-                    if (edit == null) onNothingSelected() else onChange(TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd)))
+                    nothingSelected = edit == null
+                    if (edit != null) onChange(TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd)))
                 }) {
                     Text(
                         when (style) {
@@ -84,15 +88,16 @@ fun FormattedMessageField(
         }
         OutlinedTextField(
             value = value,
-            onValueChange = onChange,
+            onValueChange = { nothingSelected = false; onChange(it) },
             label = label?.let { { Text(it) } },
             visualTransformation = look,
             modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
         )
         Text(
-            "Select words, then tap B (bold), I (italic) or S (strikethrough). WhatsApp shows them the same way. WhatsApp has no underline.",
+            if (nothingSelected) "First select some words (press and hold a word), then tap B, I or S."
+            else "Select words, then tap B (bold), I (italic) or S (strikethrough). WhatsApp shows them the same way. WhatsApp has no underline.",
             style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
+            color = if (nothingSelected) colors.error else colors.onSurfaceVariant,
         )
     }
 }
