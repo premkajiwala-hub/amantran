@@ -1,5 +1,7 @@
 package com.amantran.app.ui.screens
 
+import com.amantran.app.model.t
+
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -235,6 +237,8 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
     var focus by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
     var pickingColor by remember { mutableStateOf(false) }
     var addingText by remember { mutableStateOf(false) }
+    // First time only: a dark tip that shows exactly what to do.
+    var showTip by remember { mutableStateOf(!vm.settings.seenPlacerTip) }
     val selected = project.slots.firstOrNull { it.id == selectedId } ?: project.nameSlot
     val texts = vm.texts(project, null, sample)
 
@@ -246,11 +250,11 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Place the name", fontWeight = FontWeight.SemiBold) },
+                title = { Text(t("Place the name", "नाम की जगह तय करें", "નામની જગ્યા નક્કી કરો"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Done, back to the card") }
+                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Done, back to the card", "हो गया, कार्ड पर वापस", "થઈ ગયું, કાર્ડ પર પાછા")) }
                 },
-                actions = { TextButton(onClick = onDone) { Text("Done") } },
+                actions = { TextButton(onClick = onDone) { Text(t("Done", "हो गया", "થઈ ગયું")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -259,7 +263,7 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
                 Button(onClick = onDone, modifier = Modifier.navigationBarsPadding().fillMaxWidth().padding(16.dp, 10.dp)) {
                     Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Done · use this spot for every guest")
+                    Text(t("Done · use this spot for every guest", "हो गया · हर मेहमान के लिए यही जगह", "થઈ ગયું · દરેક મહેમાન માટે આ જ જગ્યા"))
                 }
             }
         },
@@ -268,7 +272,7 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
     ) { padding ->
         val bmp = preview
         if (bmp == null || selected == null) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { Text("Choose your card first.") }
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { Text(t("Choose your card first.", "पहले अपना कार्ड चुनें।", "પહેલાં તમારું કાર્ડ પસંદ કરો.")) }
             return@Scaffold
         }
         Column(
@@ -276,11 +280,33 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                if (pickingColor) "Tap the card on the colour you want."
-                else "Drag the dotted box onto the blank on your card, or tap the card to move it there. Every guest's name goes in this same spot.",
+                if (pickingColor) t("Tap the card on the colour you want.", "कार्ड पर उस रंग पर टैप करें जो चाहिए।", "કાર્ડ પર જોઈતા રંગ પર ટૅપ કરો.")
+                else t("Drag the dotted box onto the blank on your card, or tap the card to move it there. Every guest's name goes in this same spot.", "बिंदुओं वाले बॉक्स को कार्ड की खाली जगह पर खींचें, या कार्ड पर वहाँ टैप करें। हर मेहमान का नाम इसी जगह आएगा।", "ટપકાંવાળા બોક્સને કાર્ડની ખાલી જગ્યા પર ખેંચો, અથવા કાર્ડ પર ત્યાં ટૅપ કરો. દરેક મહેમાનનું નામ આ જ જગ્યાએ આવશે."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (pickingColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (showTip) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF1D1D1F)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        t(
+                            "Press and drag the pink box onto the dotted line where the name goes. You can also tap the card at that spot.",
+                            "गुलाबी बॉक्स को दबाकर उस बिंदु वाली लाइन पर खींचें जहाँ नाम आता है। आप कार्ड पर उस जगह टैप भी कर सकते हैं।",
+                            "ગુલાબી બોક્સને દબાવીને તે ટપકાંવાળી લીટી પર ખેંચો જ્યાં નામ આવે છે. તમે કાર્ડ પર તે જગ્યાએ ટૅપ પણ કરી શકો છો.",
+                        ),
+                        color = Color.White, style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("Then set Size and Width below.", "फिर नीचे आकार और चौड़ाई तय करें।", "પછી નીચે કદ અને પહોળાઈ નક્કી કરો."), Modifier.weight(1f), color = Color(0xFFAEAEB2), style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = { showTip = false; vm.settings.seenPlacerTip = true },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1D1D1F)),
+                        ) { Text(t("Got it", "समझ गया", "સમજાઈ ગયું")) }
+                    }
+                }
+            }
 
             SlotCanvas(
                 preview = bmp,
@@ -310,22 +336,22 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val step = 0.004f
                 FilledTonalIconButton(onClick = { vm.updateSlot(selected.id) { it.copy(x = (it.x - step).coerceIn(0f, 1f)) } }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Move left")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, t("Move left", "बाएँ खिसकाएँ", "ડાબે ખસેડો"))
                 }
                 FilledTonalIconButton(onClick = { vm.updateSlot(selected.id) { it.copy(y = (it.y - step).coerceIn(0f, 1f)) } }) {
-                    Icon(Icons.Filled.KeyboardArrowUp, "Move up")
+                    Icon(Icons.Filled.KeyboardArrowUp, t("Move up", "ऊपर खिसकाएँ", "ઉપર ખસેડો"))
                 }
                 FilledTonalIconButton(onClick = { vm.updateSlot(selected.id) { it.copy(y = (it.y + step).coerceIn(0f, 1f)) } }) {
-                    Icon(Icons.Filled.KeyboardArrowDown, "Move down")
+                    Icon(Icons.Filled.KeyboardArrowDown, t("Move down", "नीचे खिसकाएँ", "નીચે ખસેડો"))
                 }
                 FilledTonalIconButton(onClick = { vm.updateSlot(selected.id) { it.copy(x = (it.x + step).coerceIn(0f, 1f)) } }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Move right")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, t("Move right", "दाएँ खिसकाएँ", "જમણે ખસેડો"))
                 }
                 Spacer(Modifier.weight(1f))
                 FilterChip(
                     selected = zoom > 1f,
                     onClick = { setZoom(if (zoom == 1f) 2f else if (zoom == 2f) 3f else 1f) },
-                    label = { Text(if (zoom == 1f) "Zoom" else "${zoom.roundToInt()}×") },
+                    label = { Text(if (zoom == 1f) t("Zoom", "ज़ूम", "ઝૂમ") else "${zoom.roundToInt()}×") },
                     leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(16.dp)) },
                 )
             }
@@ -335,45 +361,45 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
                 project.slots.forEach { s ->
                     FilterChip(selected = s.id == selected.id, onClick = { selectedId = s.id }, label = { Text(s.label) })
                 }
-                AssistChip(onClick = { addingText = true }, label = { Text("Add text") }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
+                AssistChip(onClick = { addingText = true }, label = { Text(t("Add text", "टेक्स्ट जोड़ें", "લખાણ ઉમેરો")) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
             }
 
             if (selected.kind == SlotKind.NAME) {
                 OutlinedTextField(
                     value = sample,
                     onValueChange = { sample = it },
-                    label = { Text("Preview with this name") },
+                    label = { Text(t("Preview with this name", "इस नाम से देखें", "આ નામથી જુઓ")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Try your longest name to check it fits. Long names shrink to fit the box.") },
+                    supportingText = { Text(t("Try your longest name to check it fits. Long names shrink to fit the box.", "सबसे लंबा नाम डालकर देखें कि वह फ़िट होता है। लंबे नाम बॉक्स में छोटे हो जाते हैं।", "સૌથી લાંબું નામ નાખીને જુઓ કે તે બેસે છે. લાંબાં નામ બોક્સમાં નાનાં થઈ જાય છે.")) },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (longest != null) AssistChip(onClick = { sample = longest }, label = { Text("Longest guest name") })
-                    if (longest == null) AssistChip(onClick = { sample = "Shri Rameshbhai Patel & Family" }, label = { Text("Long name") })
-                    AssistChip(onClick = { sample = "Raj Shah" }, label = { Text("Short name") })
+                    if (longest != null) AssistChip(onClick = { sample = longest }, label = { Text(t("Longest guest name", "सबसे लंबा नाम", "સૌથી લાંબું નામ")) })
+                    if (longest == null) AssistChip(onClick = { sample = "Shri Rameshbhai Patel & Family" }, label = { Text(t("Long name", "लंबा नाम", "લાંબું નામ")) })
+                    AssistChip(onClick = { sample = "Raj Shah" }, label = { Text(t("Short name", "छोटा नाम", "ટૂંકું નામ")) })
                     AssistChip(onClick = { sample = "શ્રી રમેશભાઈ પટેલ" }, label = { Text("ગુજરાતી") })
                 }
             } else {
                 ExtraSlotFields(vm, project, selected, onRemoved = { selectedId = project.nameSlot?.id ?: "name" })
             }
 
-            Section(title = "Size and space") {
-                LabeledSlider("Text size", selected.size, 0.012f..0.12f) { v -> vm.updateSlot(selected.id) { it.copy(size = v) } }
-                LabeledSlider("Width of the box", selected.width, 0.1f..1f) { v ->
+            Section(title = t("Size and space", "आकार और जगह", "કદ અને જગ્યા")) {
+                LabeledSlider(t("Text size", "अक्षरों का आकार", "અક્ષરનું કદ"), selected.size, 0.012f..0.12f) { v -> vm.updateSlot(selected.id) { it.copy(size = v) } }
+                LabeledSlider(t("Width of the box", "बॉक्स की चौड़ाई", "બોક્સની પહોળાઈ"), selected.width, 0.1f..1f) { v ->
                     vm.updateSlot(selected.id) { it.copy(width = v) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Long names may use two lines", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Long names may use two lines", "लंबे नाम दो लाइनों में आ सकते हैं", "લાંબાં નામ બે લીટીમાં આવી શકે"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = selected.maxLines == 2, onCheckedChange = { on -> vm.updateSlot(selected.id) { it.copy(maxLines = if (on) 2 else 1) } })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(TextAlign.LEFT to "Left", TextAlign.CENTER to "Centre", TextAlign.RIGHT to "Right").forEach { (a, label) ->
+                    listOf(TextAlign.LEFT to t("Left", "बाएँ", "ડાબે"), TextAlign.CENTER to t("Centre", "बीच में", "વચ્ચે"), TextAlign.RIGHT to t("Right", "दाएँ", "જમણે")).forEach { (a, label) ->
                         FilterChip(selected = selected.align == a, onClick = { vm.updateSlot(selected.id) { it.copy(align = a) } }, label = { Text(label) })
                     }
                 }
             }
 
-            Section(title = "Colour") {
+            Section(title = t("Colour", "रंग", "રંગ")) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     SWATCHES.forEach { c ->
                         val on = selected.color == c
@@ -390,20 +416,20 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
                 FilterChip(
                     selected = pickingColor,
                     onClick = { pickingColor = !pickingColor },
-                    label = { Text(if (pickingColor) "Tap the card to pick…" else "Pick colour from the card") },
+                    label = { Text(if (pickingColor) t("Tap the card to pick…", "रंग चुनने के लिए कार्ड पर टैप करें…", "રંગ પસંદ કરવા કાર્ડ પર ટૅપ કરો…") else t("Pick colour from the card", "कार्ड से रंग चुनें", "કાર્ડમાંથી રંગ પસંદ કરો")) },
                     leadingIcon = { Box(Modifier.size(16.dp).clip(CircleShape).background(Color(selected.color))) },
                 )
             }
 
-            Section(title = "Font", subtitle = "Each script has its own font, so English and Gujarati names both look right.") {
+            Section(title = t("Font", "फ़ॉन्ट", "ફોન્ટ"), subtitle = t("Each script has its own font, so English and Gujarati names both look right.", "हर लिपि का अपना फ़ॉन्ट है, ताकि अंग्रेज़ी और हिन्दी दोनों नाम अच्छे दिखें।", "દરેક લિપિનો પોતાનો ફોન્ટ છે, જેથી અંગ્રેજી અને ગુજરાતી બંને નામ સારાં દેખાય.")) {
                 val firstScript = CardFonts.scriptOf(texts[selected.id].orEmpty())
                 val order = listOf(firstScript) + Lang.entries.filter { it != firstScript }
                 order.forEach { script ->
                     Text(
                         when (script) {
-                            Lang.EN -> "English names"
-                            Lang.GU -> "Gujarati names"
-                            Lang.HI -> "Hindi names"
+                            Lang.EN -> t("English names", "अंग्रेज़ी नाम", "અંગ્રેજી નામ")
+                            Lang.GU -> t("Gujarati names", "गुजराती नाम", "ગુજરાતી નામ")
+                            Lang.HI -> t("Hindi names", "हिन्दी नाम", "હિન્દી નામ")
                         },
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -426,7 +452,7 @@ fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
             }) {
                 Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Reset this box")
+                Text(t("Reset this box", "यह बॉक्स पहले जैसा करें", "આ બોક્સ પહેલાં જેવું કરો"))
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -463,11 +489,11 @@ private fun ExtraSlotFields(vm: AppController, project: Project, slot: TextSlot,
             value = new
             vm.updateSlot(slot.id) { it.copy(defaultValue = new) }
         },
-        label = { Text(if (persons) "Text when a guest has no group" else "Text for every guest") },
+        label = { Text(if (persons) t("Text when a guest has no group", "जब मेहमान किसी समूह में न हो", "જ્યારે મહેમાન કોઈ જૂથમાં ન હોય") else t("Text for every guest", "हर मेहमान के लिए टेक्स्ट", "દરેક મહેમાન માટે લખાણ")) },
         supportingText = {
             Text(
-                if (persons) "Each guest's group decides what this box says (e.g. Whole family, 2). Set it on the Functions & groups step."
-                else "You can change it for one guest from the Send step (Edit for this guest).",
+                if (persons) t("Each guest's group decides what this box says (e.g. Whole family, 2). Set it on the Functions & groups step.", "हर मेहमान का समूह तय करता है कि यहाँ क्या लिखा होगा (जैसे सपरिवार, 2)। इसे \"समारोह और समूह\" चरण में तय करें।", "દરેક મહેમાનનું જૂથ નક્કી કરે છે કે અહીં શું લખાશે (જેમ કે સહપરિવાર, 2). તેને \"પ્રસંગો અને જૂથો\" પગલામાં નક્કી કરો.")
+                else t("You can change it for one guest from the Send step (Edit for this guest).", "किसी एक मेहमान के लिए इसे भेजें चरण में बदल सकते हैं।", "કોઈ એક મહેમાન માટે તેને મોકલો પગલામાં બદલી શકો છો."),
             )
         },
         singleLine = true,
@@ -476,7 +502,7 @@ private fun ExtraSlotFields(vm: AppController, project: Project, slot: TextSlot,
     OutlinedButton(onClick = { vm.removeSlot(slot.id); onRemoved() }) {
         Icon(Icons.Filled.Delete, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Remove this text box")
+        Text(t("Remove this text box", "यह टेक्स्ट बॉक्स हटाएँ", "આ લખાણ બોક્સ કાઢો"))
     }
 }
 
@@ -485,25 +511,25 @@ private fun ExtraSlotFields(vm: AppController, project: Project, slot: TextSlot,
 private fun AddTextDialog(project: Project, onAdd: (String, String, SlotKind) -> Unit, onDismiss: () -> Unit) {
     val suggestion = ProjectLogic.COUNT_DEFAULTS.getValue(project.cardLanguage)
     var kind by remember { mutableStateOf(SlotKind.PERSONS) }
-    var label by remember { mutableStateOf("Persons invited") }
+    var label by remember { mutableStateOf(t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિઓ")) }
     var value by remember { mutableStateOf(suggestion) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add text to the card") },
+        title = { Text(t("Add text to the card", "कार्ड पर टेक्स्ट जोड़ें", "કાર્ડ પર લખાણ ઉમેરો")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = kind == SlotKind.PERSONS, onClick = { kind = SlotKind.PERSONS; label = "Persons invited" }, label = { Text("Persons invited") })
-                    FilterChip(selected = kind == SlotKind.EXTRA, onClick = { kind = SlotKind.EXTRA; label = "Text" }, label = { Text("Other text") })
+                    FilterChip(selected = kind == SlotKind.PERSONS, onClick = { kind = SlotKind.PERSONS; label = t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિઓ") }, label = { Text(t("Persons invited", "आमंत्रित व्यक्ति", "આમંત્રિત વ્યક્તિઓ")) })
+                    FilterChip(selected = kind == SlotKind.EXTRA, onClick = { kind = SlotKind.EXTRA; label = t("Text", "टेक्स्ट", "લખાણ") }, label = { Text(t("Other text", "दूसरा टेक्स्ट", "બીજું લખાણ")) })
                 }
                 Text(
-                    if (kind == SlotKind.PERSONS) "Shows how many are invited, from each guest's group: e.g. \"Whole family\" for Family, \"2\" for friends."
-                    else "Any other text, the same for everyone unless you change it for one guest.",
+                    if (kind == SlotKind.PERSONS) t("Shows how many are invited, from each guest's group: e.g. \"Whole family\" for Family, \"2\" for friends.", "हर मेहमान के समूह से बताता है कि कितने लोग आमंत्रित हैं: जैसे परिवार के लिए \"सपरिवार\", मित्रों के लिए \"2\"।", "દરેક મહેમાનના જૂથ પ્રમાણે કેટલા આમંત્રિત છે તે બતાવે છે: જેમ કે પરિવાર માટે \"સહપરિવાર\", મિત્રો માટે \"2\".")
+                    else t("Any other text, the same for everyone unless you change it for one guest.", "कोई भी दूसरा टेक्स्ट, सबके लिए एक जैसा, जब तक किसी मेहमान के लिए न बदलें।", "કોઈ પણ બીજું લખાણ, બધા માટે સરખું, જ્યાં સુધી કોઈ મહેમાન માટે બદલો નહીં."),
                 )
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Name of this box") }, singleLine = true)
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(t("Name of this box", "इस बॉक्स का नाम", "આ બોક્સનું નામ")) }, singleLine = true)
                 OutlinedTextField(
                     value = value, onValueChange = { value = it },
-                    label = { Text(if (kind == SlotKind.PERSONS) "Text when a guest has no group" else "Text") },
+                    label = { Text(if (kind == SlotKind.PERSONS) t("Text when a guest has no group", "जब मेहमान किसी समूह में न हो", "જ્યારે મહેમાન કોઈ જૂથમાં ન હોય") else t("Text", "टेक्स्ट", "લખાણ")) },
                     singleLine = true,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -513,7 +539,7 @@ private fun AddTextDialog(project: Project, onAdd: (String, String, SlotKind) ->
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(label.trim(), value.trim(), kind) }, enabled = kind == SlotKind.PERSONS || value.isNotBlank()) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onAdd(label.trim(), value.trim(), kind) }, enabled = kind == SlotKind.PERSONS || value.isNotBlank()) { Text(t("Add", "जोड़ें", "ઉમેરો")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }

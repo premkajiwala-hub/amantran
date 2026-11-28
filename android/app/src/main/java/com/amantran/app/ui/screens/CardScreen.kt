@@ -1,5 +1,7 @@
 package com.amantran.app.ui.screens
 
+import com.amantran.app.model.t
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -100,52 +102,52 @@ fun CardScreen(vm: AppController, project: Project) {
     ) {
         if (card == null || bmp == null) {
             Section(
-                title = "Choose your card",
-                subtitle = "A photo or PDF of your wedding card. Amantran writes each guest's name on a copy; your card itself isn't changed.",
+                title = t("Choose your card", "अपना कार्ड चुनें", "તમારું કાર્ડ પસંદ કરો"),
+                subtitle = t("A photo or PDF of your wedding card. Amantran writes each guest's name on a copy; your card itself isn't changed.", "आपके शादी के कार्ड की फ़ोटो या PDF। Amantran हर मेहमान का नाम एक कॉपी पर लिखता है; आपका कार्ड नहीं बदलता।", "તમારા લગ્નના કાર્ડનો ફોટો કે PDF. Amantran દરેક મહેમાનનું નામ એક નકલ પર લખે છે; તમારું કાર્ડ બદલાતું નથી."),
             ) {
                 Button(onClick = choose, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Choose photo or PDF")
+                    Text(t("Choose photo or PDF", "फ़ोटो या PDF चुनें", "ફોટો કે PDF પસંદ કરો"))
                 }
                 Text(
-                    "Use the card with the name space left empty. Next, you'll drag a sample name onto that space once, and every guest's name goes there.",
+                    t("Use the card with the name space left empty. Next, you'll drag a sample name onto that space once, and every guest's name goes there.", "ऐसा कार्ड लें जिसमें नाम की जगह खाली हो। फिर एक नमूना नाम उस जगह पर एक बार खींचें; हर मेहमान का नाम वहीं आएगा।", "નામની જગ્યા ખાલી હોય તેવું કાર્ડ લો. પછી નમૂનાનું નામ તે જગ્યા પર એક વાર ખેંચો; દરેક મહેમાનનું નામ ત્યાં જ આવશે."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
             val sample = ProjectLogic.longestName(project) ?: AppController.SAMPLE_NAME
-            Section(title = "Your card", subtitle = card.fileName) {
+            Section(title = t("Your card", "आपका कार्ड", "તમારું કાર્ડ"), subtitle = card.fileName) {
                 SlotCanvas(preview = bmp, slots = project.slots, texts = vm.texts(project, null, sample), modifier = Modifier.clickable { vm.openOverlay(Overlay.PLACE_NAME) })
                 if (project.namePlaced) {
-                    Banner("Name placed. Every guest's name goes in this spot.", tone = Tone.GOOD)
+                    Banner(t("Name placed. Every guest's name goes in this spot.", "नाम की जगह तय। हर मेहमान का नाम यहीं आएगा।", "નામની જગ્યા નક્કી. દરેક મહેમાનનું નામ અહીં જ આવશે."), tone = Tone.GOOD)
                 } else {
-                    Banner("Next: show Amantran where the guest's name goes.", tone = Tone.WARNING)
+                    Banner(t("Next: show Amantran where the guest's name goes.", "अब बताएँ कि मेहमान का नाम कहाँ आएगा।", "હવે બતાવો કે મહેમાનનું નામ ક્યાં આવશે."), tone = Tone.WARNING)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { vm.openOverlay(Overlay.PLACE_NAME) }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (project.namePlaced) "Move name" else "Place name")
+                        Text(if (project.namePlaced) t("Move name", "नाम खिसकाएँ", "નામ ખસેડો") else t("Place name", "नाम रखें", "નામ મૂકો"))
                     }
                     OutlinedButton(onClick = choose, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Change card")
+                        Text(t("Change card", "कार्ड बदलें", "કાર્ડ બદલો"))
                     }
                 }
                 if (vm.settings.serverConfigured) {
                     OutlinedButton(onClick = vm::readCardWithAi, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Star, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Read details with AI")
+                        Text(t("Read details with AI", "AI से विवरण पढ़ें", "AI થી વિગતો વાંચો"))
                     }
                 }
             }
 
             Text(
-                "Next, add your guests. Functions, dates and groups are on the Functions & groups step; the couple's names and other details go in the message.",
+                t("Next, add your guests. Functions, dates and groups are on the Functions & groups step; the couple's names and other details go in the message.", "अब मेहमान जोड़ें। समारोह, तारीखें और समूह \"समारोह और समूह\" चरण में हैं; दंपती के नाम और बाकी विवरण संदेश में जाते हैं।", "હવે મહેમાનો ઉમેરો. પ્રસંગો, તારીખો અને જૂથો \"પ્રસંગો અને જૂથો\" પગલામાં છે; દંપતીનાં નામ અને બાકીની વિગતો સંદેશમાં જાય છે."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -174,10 +176,10 @@ fun FunctionDialog(initial: EventFunction, onSave: (EventFunction) -> Unit, onDi
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial.name.isEmpty()) "Add function" else "Edit function") },
+        title = { Text(if (initial.name.isEmpty()) t("Add function", "समारोह जोड़ें", "પ્રસંગ ઉમેરો") else t("Edit function", "समारोह बदलें", "પ્રસંગ બદલો")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Function") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(t("Function", "समारोह", "પ્રસંગ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PRESETS.forEach { p -> AssistChip(onClick = { name = p }, label = { Text(p) }) }
                 }
@@ -185,35 +187,35 @@ fun FunctionDialog(initial: EventFunction, onSave: (EventFunction) -> Unit, onDi
                     OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.DateRange, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(date?.let { ProjectLogic.formatDate(it, Lang.EN) } ?: "Pick date")
+                        Text(date?.let { ProjectLogic.formatDate(it, Lang.EN) } ?: t("Pick date", "तारीख चुनें", "તારીખ પસંદ કરો"))
                     }
-                    if (date != null) IconButton(onClick = { date = null }) { Icon(Icons.Filled.Close, contentDescription = "Clear date") }
+                    if (date != null) IconButton(onClick = { date = null }) { Icon(Icons.Filled.Close, contentDescription = t("Clear date", "तारीख हटाएँ", "તારીખ કાઢો")) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pickTime = true }, modifier = Modifier.weight(1f)) {
-                        Text(if (time.isNotEmpty()) ProjectLogic.formatTime(time, Lang.EN) else "Pick time (optional)")
+                        Text(if (time.isNotEmpty()) ProjectLogic.formatTime(time, Lang.EN) else t("Pick time (optional)", "समय चुनें (वैकल्पिक)", "સમય પસંદ કરો (વૈકલ્પિક)"))
                     }
-                    if (time.isNotEmpty()) IconButton(onClick = { time = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear time") }
+                    if (time.isNotEmpty()) IconButton(onClick = { time = "" }) { Icon(Icons.Filled.Close, contentDescription = t("Clear time", "समय हटाएँ", "સમય કાઢો")) }
                 }
                 OutlinedTextField(
                     value = dateText,
                     onValueChange = { dateText = it },
-                    label = { Text("Date as written (optional)") },
-                    supportingText = { Text("E.g. a tithi like \"Magshar sud 5\". Used when no date is picked.") },
+                    label = { Text(t("Date as written (optional)", "कार्ड पर लिखी तारीख (वैकल्पिक)", "કાર્ડ પર લખેલી તારીખ (વૈકલ્પિક)")) },
+                    supportingText = { Text(t("E.g. a tithi like \"Magshar sud 5\". Used when no date is picked.", "जैसे तिथि \"मार्गशीर्ष शुक्ल 5\"। तब काम आती है जब तारीख न चुनी हो।", "જેમ કે તિથિ \"માગશર સુદ 5\". તારીખ પસંદ ન કરી હોય ત્યારે વપરાય છે.")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(value = venue, onValueChange = { venue = it }, label = { Text("Venue") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Place / address") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = venue, onValueChange = { venue = it }, label = { Text(t("Venue", "स्थान", "સ્થળ")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(t("Place / address", "जगह / पता", "જગ્યા / સરનામું")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank(),
                 onClick = { onSave(initial.copy(name = name.trim(), date = date, dateText = dateText.trim(), time = time, venue = venue.trim(), address = address.trim())) },
-            ) { Text("Save") }
+            ) { Text(t("Save", "सहेजें", "સાચવો")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 
     if (pickDate) {
@@ -225,9 +227,9 @@ fun FunctionDialog(initial: EventFunction, onSave: (EventFunction) -> Unit, onDi
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }
                     pickDate = false
-                }) { Text("OK") }
+                }) { Text(t("OK", "ठीक है", "બરાબર")) }
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
         ) { DatePicker(state = state) }
     }
     if (pickTime) {
@@ -235,15 +237,15 @@ fun FunctionDialog(initial: EventFunction, onSave: (EventFunction) -> Unit, onDi
         val state = rememberTimePickerState(initialHour = parts.getOrNull(0) ?: 19, initialMinute = parts.getOrNull(1) ?: 0, is24Hour = false)
         AlertDialog(
             onDismissRequest = { pickTime = false },
-            title = { Text("Start time") },
+            title = { Text(t("Start time", "शुरू होने का समय", "શરૂ થવાનો સમય")) },
             text = { TimePicker(state = state) },
             confirmButton = {
                 TextButton(onClick = {
                     time = "%02d:%02d".format(state.hour, state.minute)
                     pickTime = false
-                }) { Text("OK") }
+                }) { Text(t("OK", "ठीक है", "બરાબર")) }
             },
-            dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickTime = false }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
         )
     }
 }
@@ -254,8 +256,8 @@ fun PdfPageDialog(choice: PdfChoice, onPick: (Int?) -> Unit) {
     Dialog(onDismissRequest = { onPick(null) }) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Which page gets the guest's name?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("That page is sent as the card photo.", style = MaterialTheme.typography.bodyMedium)
+                Text(t("Which page gets the guest's name?", "मेहमान का नाम किस पेज पर आएगा?", "મહેમાનનું નામ કયા પાના પર આવશે?"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(t("That page is sent as the card photo.", "वही पेज कार्ड की फ़ोटो के रूप में भेजा जाएगा।", "તે જ પાનું કાર્ડના ફોટા તરીકે મોકલાશે."), style = MaterialTheme.typography.bodyMedium)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.heightIn(max = 420.dp),
@@ -266,15 +268,15 @@ fun PdfPageDialog(choice: PdfChoice, onPick: (Int?) -> Unit) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onPick(i) }) {
                             Image(
                                 thumb.asImageBitmap(),
-                                contentDescription = "Page ${i + 1}",
+                                contentDescription = t("Page ${i + 1}", "पेज ${i + 1}", "પાનું ${i + 1}"),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             )
-                            Text("Page ${i + 1}", style = MaterialTheme.typography.labelMedium)
+                            Text(t("Page ${i + 1}", "पेज ${i + 1}", "પાનું ${i + 1}"), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
-                TextButton(onClick = { onPick(null) }, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
+                TextButton(onClick = { onPick(null) }, modifier = Modifier.align(Alignment.End)) { Text(t("Cancel", "रद्द करें", "રદ કરો")) }
             }
         }
     }
