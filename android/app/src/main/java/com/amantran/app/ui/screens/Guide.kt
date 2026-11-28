@@ -301,13 +301,13 @@ private fun stepColor(step: Step): Color = when (step) {
 private fun stepHelp(step: Step): String = when (step) {
     Step.CARD -> t(
         "Choose the photo or PDF of your card. Then drag the pink box onto the blank line; use Size and Width so your longest name fits.",
-        "अपने कार्ड की फ़ोटो या PDF चुनें। फिर गुलाबी बॉक्स को खाली लाइन पर खींचें; Size और Width से सबसे लंबा नाम भी फ़िट करें।",
-        "તમારા કાર્ડનો ફોટો કે PDF પસંદ કરો. પછી ગુલાબી બોક્સને ખાલી લીટી પર ખેંચો; Size અને Width થી સૌથી લાંબું નામ પણ બેસાડો.",
+        "अपने कार्ड की फ़ोटो या PDF चुनें। फिर गुलाबी बॉक्स को खाली लाइन पर खींचें; आकार और चौड़ाई से सबसे लंबा नाम भी फ़िट करें।",
+        "તમારા કાર્ડનો ફોટો કે PDF પસંદ કરો. પછી ગુલાબી બોક્સને ખાલી લીટી પર ખેંચો; કદ અને પહોળાઈ થી સૌથી લાંબું નામ પણ બેસાડો.",
     )
     Step.GUESTS -> t(
-        "Tap From contacts and tick your guests, or type or paste a list. Green WhatsApp means the number uses WhatsApp.",
-        "कॉन्टैक्ट से पर टैप करके मेहमान चुनें, या सूची टाइप या पेस्ट करें। हरा WhatsApp मतलब नंबर WhatsApp पर है।",
-        "કોન્ટેક્ટમાંથી પર ટૅપ કરીને મહેમાનો પસંદ કરો, અથવા યાદી ટાઇપ કે પેસ્ટ કરો. લીલું WhatsApp એટલે નંબર WhatsApp પર છે.",
+        "Tap Choose from contacts and tick your guests, or type or paste a list. Green WhatsApp means the number uses WhatsApp.",
+        "\"कॉन्टैक्ट से चुनें\" पर टैप करके मेहमान चुनें, या सूची टाइप या पेस्ट करें। हरा WhatsApp मतलब नंबर WhatsApp पर है।",
+        "\"કોન્ટેક્ટમાંથી પસંદ કરો\" પર ટૅપ કરીને મહેમાનો પસંદ કરો, અથવા યાદી ટાઇપ કે પેસ્ટ કરો. લીલું WhatsApp એટલે નંબર WhatsApp પર છે.",
     )
     Step.NAMES -> t(
         "Names were cleaned up for the card. Tap a guest to fix a name or number, or add Shri, bhai, ben or & Family with one tap.",
@@ -326,8 +326,8 @@ private fun stepHelp(step: Step): String = when (step) {
     )
     Step.SEND -> t(
         "Tap Send Message on WhatsApp. Their chat opens with the card and message; press WhatsApp's Send, then Sent · next guest.",
-        "Send Message on WhatsApp दबाएँ। उनकी चैट कार्ड और संदेश के साथ खुलेगी; WhatsApp का भेजें दबाएँ, फिर Sent · next guest।",
-        "Send Message on WhatsApp દબાવો. તેમની ચેટ કાર્ડ અને સંદેશ સાથે ખૂલશે; WhatsApp નું મોકલો દબાવો, પછી Sent · next guest.",
+        "\"WhatsApp पर संदेश भेजें\" दबाएँ। उनकी चैट कार्ड और संदेश के साथ खुलेगी; WhatsApp का भेजें दबाएँ, फिर भेजा · अगला मेहमान।",
+        "\"WhatsApp પર સંદેશ મોકલો\" દબાવો. તેમની ચેટ કાર્ડ અને સંદેશ સાથે ખૂલશે; WhatsApp નું મોકલો દબાવો, પછી મોકલ્યું · આગળનો મહેમાન.",
     )
 }
 
@@ -466,7 +466,7 @@ fun PhoneSketch(width: Dp = 236.dp, numbered: Boolean = false) {
         ) {
             Text("Amantran · 12 / 48", color = Color(0xFFF0E0D3), fontSize = (9 * k).sp)
             Box(Modifier.fillMaxWidth().height((22 * k).dp).clip(RoundedCornerShape(50)).background(Color(0xFF2E6B4F)).border((2 * k).dp, Color(0xFFFFD60A), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                Text("✓ Sent · next guest", color = Color.White, fontSize = (10 * k).sp, fontWeight = FontWeight.SemiBold)
+                Text(t("✓ Sent · next guest", "✓ भेजा · अगला मेहमान", "✓ મોકલ્યું · આગળનો મહેમાન"), color = Color.White, fontSize = (10 * k).sp, fontWeight = FontWeight.SemiBold)
             }
         }
         if (numbered) {
@@ -501,7 +501,7 @@ fun WhatsAppGuideScreen(onClose: () -> Unit) {
                 HorizontalDivider(Modifier.padding(start = 60.dp), color = Palette.Separator)
                 NumberedRow(2, Palette.Rose, t("Tap WhatsApp's green Send arrow.", "WhatsApp का हरा भेजें तीर दबाएँ।", "WhatsApp નું લીલું મોકલો તીર દબાવો."), "")
                 HorizontalDivider(Modifier.padding(start = 60.dp), color = Palette.Separator)
-                NumberedRow(3, Palette.Rose, t("Tap \"Sent · next guest\" on the Amantran panel. The next chat opens.", "Amantran पैनल पर \"Sent · next guest\" दबाएँ। अगली चैट खुल जाएगी।", "Amantran પેનલ પર \"Sent · next guest\" દબાવો. આગળની ચેટ ખૂલશે."), "")
+                NumberedRow(3, Palette.Rose, t("Tap \"Sent · next guest\" on the Amantran panel. The next chat opens.", "Amantran पैनल पर \"भेजा · अगला मेहमान\" दबाएँ। अगली चैट खुल जाएगी।", "Amantran પેનલ પર \"મોકલ્યું · આગળનો મહેમાન\" દબાવો. આગળની ચેટ ખૂલશે."), "")
             }
             Banner(
                 t(
