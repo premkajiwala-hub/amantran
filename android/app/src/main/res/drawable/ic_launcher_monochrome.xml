@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lotus in one colour, for Android 13+ themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <path android:fillColor="#FF000000" android:fillAlpha="0.55" android:pathData="M50,70C38,66 22,58 20,42c10,-1 22,6 30,28ZM50,70C62,66 78,58 80,42c-10,-1 -22,6 -30,28Z" />
+        <path android:fillColor="#FF000000" android:fillAlpha="0.75" android:pathData="M50,70C40,62 31,50 33,33c9,3 17,15 17,37ZM50,70C60,62 69,50 67,33c-9,3 -17,15 -17,37Z" />
+        <path android:fillColor="#FF000000" android:pathData="M50,70C43,58 41,42 50,25c9,17 7,33 0,45Z" />
+    </group>
+</vector>

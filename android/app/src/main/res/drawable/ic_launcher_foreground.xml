@@ -1,23 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A folded invitation card with a seal, on the 108dp adaptive-icon canvas (safe zone 66dp). -->
+<!-- Lotus: five petals from pink to saffron. Drawn in a 100-unit tile, scaled into the 72dp
+     visible area of the 108dp adaptive-icon canvas, so it stays inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Card -->
-    <path
-        android:fillColor="#FFF8F0"
-        android:pathData="M30,36 L78,36 Q80,36 80,38 L80,72 Q80,74 78,74 L30,74 Q28,74 28,72 L28,38 Q28,36 30,36 Z" />
-    <!-- Envelope flap -->
-    <path
-        android:fillColor="#E6B450"
-        android:pathData="M28.5,37.5 L54,56 L79.5,37.5 Q79,36 78,36 L30,36 Q29,36 28.5,37.5 Z" />
-    <!-- Seal -->
-    <path
-        android:fillColor="#8B1E2D"
-        android:pathData="M54,50 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
-    <path
-        android:fillColor="#E6B450"
-        android:pathData="M54,46 L55.4,49 L58.5,49.3 L56.1,51.3 L56.9,54.4 L54,52.7 L51.1,54.4 L51.9,51.3 L49.5,49.3 L52.6,49 Z" />
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <!-- Soft shadow under the flower -->
+        <path
+            android:fillAlpha="0.10"
+            android:fillColor="#D9286A"
+            android:pathData="M50,72C38,68 22,60 20,44c10,-1 22,6 30,28ZM50,72C62,68 78,60 80,44c-10,-1 -22,6 -30,28Z" />
+        <!-- Outer petals -->
+        <path
+            android:fillAlpha="0.85"
+            android:pathData="M50,70C38,66 22,58 20,42c10,-1 22,6 30,28Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="35" android:startY="41" android:endX="35" android:endY="70">
+                    <item android:offset="0" android:color="#FFFF5C8A" />
+                    <item android:offset="1" android:color="#FFD9286A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillAlpha="0.85"
+            android:pathData="M50,70C62,66 78,58 80,42c-10,-1 -22,6 -30,28Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="65" android:startY="41" android:endX="65" android:endY="70">
+                    <item android:offset="0" android:color="#FFFF5C8A" />
+                    <item android:offset="1" android:color="#FFD9286A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Middle petals -->
+        <path
+            android:fillAlpha="0.88"
+            android:pathData="M50,70C40,62 31,50 33,33c9,3 17,15 17,37Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="41" android:startY="33" android:endX="41" android:endY="70">
+                    <item android:offset="0" android:color="#FFFF8A6B" />
+                    <item android:offset="1" android:color="#FFF2456E" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillAlpha="0.88"
+            android:pathData="M50,70C60,62 69,50 67,33c-9,3 -17,15 -17,37Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="59" android:startY="33" android:endX="59" android:endY="70">
+                    <item android:offset="0" android:color="#FFFF8A6B" />
+                    <item android:offset="1" android:color="#FFF2456E" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Centre petal -->
+        <path
+            android:fillAlpha="0.95"
+            android:pathData="M50,70C43,58 41,42 50,25c9,17 7,33 0,45Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="50" android:startY="25" android:endX="50" android:endY="70">
+                    <item android:offset="0" android:color="#FFFFC857" />
+                    <item android:offset="1" android:color="#FFFF8A3D" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>
