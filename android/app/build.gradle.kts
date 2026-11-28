@@ -23,8 +23,8 @@ android {
         applicationId = "com.amantran.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.5.1"
     }
 
     signingConfigs {
@@ -41,6 +41,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Phones use ARM chips; leaving out the emulator (x86) copies of the translator saves ~35 MB.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -57,6 +59,8 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compress the translator's native code inside the APK so the download is smaller.
+        jniLibs.useLegacyPackaging = true
     }
 }
 
@@ -79,6 +83,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.googlecode.libphonenumber:libphonenumber:9.0.44")
+    // Free on-phone translation for names and messages (languages download once).
+    implementation("com.google.mlkit:translate:17.0.3")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
