@@ -147,7 +147,7 @@ fun SendScreen(vm: AppController, project: Project) {
             item {
                 Section(
                     title = t("Send faster with the Next guest button", "अगला मेहमान बटन से जल्दी भेजें", "આગળનો મહેમાન બટનથી ઝડપથી મોકલો"),
-                    subtitle = t("A small Amantran panel floats over WhatsApp: after you tap Send there, tap \"Sent · next guest\" and the next chat opens. No switching back each time.", "WhatsApp के ऊपर एक छोटा Amantran पैनल रहता है: वहाँ Send दबाने के बाद \"भेजा · अगला मेहमान\" दबाएँ और अगली चैट खुल जाएगी। हर बार वापस आने की ज़रूरत नहीं।", "WhatsApp ઉપર એક નાનું Amantran પેનલ રહે છે: ત્યાં Send દબાવ્યા પછી \"મોકલ્યું · આગળનો મહેમાન\" દબાવો અને આગળની ચેટ ખુલશે. દરેક વખતે પાછા આવવાની જરૂર નથી."),
+                    subtitle = t("A small Amantran panel floats over WhatsApp: after you tap Send there, tap \"Sent · next guest\" and the next chat opens. Previous, Next and Skip move between guests.", "WhatsApp के ऊपर एक छोटा Amantran पैनल रहता है: वहाँ Send दबाने के बाद \"भेजा · अगला मेहमान\" दबाएँ और अगली चैट खुल जाएगी। पिछला, अगला और छोड़ें से मेहमानों के बीच जाएँ।", "WhatsApp ઉપર એક નાનું Amantran પેનલ રહે છે: ત્યાં Send દબાવ્યા પછી \"મોકલ્યું · આગળનો મહેમાન\" દબાવો અને આગળની ચેટ ખુલશે. પાછળનું, આગળનું અને છોડો થી મહેમાનો વચ્ચે જાઓ."),
                 ) {
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
