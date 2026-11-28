@@ -2,6 +2,11 @@ package com.amantran.app.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import com.amantran.app.ui.theme.Palette
+import com.amantran.app.model.t
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -66,44 +71,78 @@ fun Section(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // A white grouped card, like iOS Settings: no shadow, soft corners.
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 0.dp,
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (subtitle != null) {
-                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (title.isNotEmpty() || subtitle != null || trailing != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium)
+                        if (subtitle != null) {
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
+                    trailing?.invoke()
                 }
-                trailing?.invoke()
             }
             content()
         }
     }
 }
 
-enum class Tone { INFO, WARNING, GOOD }
+enum class Tone { INFO, WARNING, GOOD, TIP }
 
+/** A short note with a coloured icon tile: tips, warnings and good news. */
 @Composable
-fun Banner(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.INFO, icon: ImageVector? = null) {
-    val (bg, fg) = when (tone) {
-        Tone.INFO -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        Tone.WARNING -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        Tone.GOOD -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+fun Banner(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.INFO, icon: ImageVector? = null, title: String? = null) {
+    val (tile, fg) = when (tone) {
+        Tone.INFO -> Palette.BlueTint to Palette.Blue
+        Tone.WARNING -> Color(0xFFFFE5E7) to Color(0xFFD70015)
+        Tone.GOOD -> Palette.GreenTint to Palette.Green
+        Tone.TIP -> Palette.AmberTint to Palette.Amber
     }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Icon(icon ?: if (tone == Tone.WARNING) Icons.Filled.Warning else Icons.Filled.Info, null, tint = fg, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, color = fg, style = MaterialTheme.typography.bodyMedium)
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(tile), contentAlignment = Alignment.Center) {
+            Icon(
+                icon ?: when (tone) {
+                    Tone.WARNING -> Icons.Filled.Warning
+                    Tone.GOOD -> Icons.Filled.CheckCircle
+                    Tone.TIP -> Icons.Filled.Star
+                    Tone.INFO -> Icons.Filled.Info
+                },
+                null, tint = fg, modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = if (title != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+/** The one big action at the bottom of a screen. */
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Palette.Rose, icon: ImageVector? = null) {
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -114,7 +153,7 @@ fun ConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissLabel: String = "Cancel",
+    dismissLabel: String = t("Cancel", "रद्द करें", "રદ કરો"),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -139,7 +178,7 @@ fun CardPicture(bitmap: Bitmap?, modifier: Modifier = Modifier, aspect: Float? =
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {
-            Image(bitmap.asImageBitmap(), contentDescription = "Invitation card", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth())
+            Image(bitmap.asImageBitmap(), contentDescription = t("Invitation card", "निमंत्रण कार्ड", "આમંત્રણ કાર્ડ"), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth())
         } else {
             CircularProgressIndicator(Modifier.size(28.dp))
         }

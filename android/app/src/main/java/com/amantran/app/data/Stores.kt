@@ -53,4 +53,19 @@ class SettingsStore(context: Context) {
         set(value) = prefs.edit().putString("ownNumber", value.trim()).apply()
 
     val serverConfigured: Boolean get() = serverUrl.isNotBlank()
+
+    /** The language of the app's screens: "en", "hi" or "gu"; empty until the host picks one. */
+    var appLanguage: String
+        get() = prefs.getString("appLanguage", "") ?: ""
+        set(value) = prefs.edit().putString("appLanguage", value).apply()
+
+    /** True once the host has been through the welcome tour. */
+    var onboarded: Boolean
+        get() = prefs.getBoolean("onboarded", false)
+        set(value) = prefs.edit().putBoolean("onboarded", value).apply()
+
+    /** True once the host has seen the first-time tip for placing the name. */
+    var seenPlacerTip: Boolean
+        get() = prefs.getBoolean("seenPlacerTip", false)
+        set(value) = prefs.edit().putBoolean("seenPlacerTip", value).apply()
 }

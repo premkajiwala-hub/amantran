@@ -58,6 +58,23 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import com.amantran.app.AmantranApplication
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import com.amantran.app.model.continueTo
+import com.amantran.app.model.label
+import com.amantran.app.model.stepOf
+import com.amantran.app.model.t
+import com.amantran.app.ui.components.PrimaryButton
+import com.amantran.app.ui.screens.HelpScreen
+import com.amantran.app.ui.screens.WelcomeScreen
+import com.amantran.app.ui.screens.WhatsAppGuideScreen
+import com.amantran.app.ui.theme.Palette
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.ui.screens.ConfirmSentDialog
 import com.amantran.app.model.Project
@@ -111,12 +128,15 @@ fun AmantranApp(vm: AppController = (LocalContext.current.applicationContext as 
             Overlay.SETTINGS -> SettingsScreen(vm, onBack = vm::closeOverlay)
             Overlay.PLACE_NAME -> NamePlacerScreen(vm, onDone = vm::closeOverlay)
             Overlay.CONTACTS -> ContactPickerScreen(vm, onBack = vm::closeOverlay)
+            Overlay.HELP -> HelpScreen(vm, project.step, onClose = vm::closeOverlay)
+            Overlay.GUIDE -> WhatsAppGuideScreen(onClose = { vm.openOverlay(if (vm.settings.onboarded) Overlay.HELP else Overlay.WELCOME) })
+            Overlay.WELCOME -> WelcomeScreen(vm)
             null -> StepsScaffold(vm, project)
         }
     }
 
     // Android's back button: close the open page, else go to the previous step, else leave the app.
-    BackHandler(enabled = overlay != null) { vm.closeOverlay() }
+    BackHandler(enabled = overlay != null) { if (overlay == Overlay.WELCOME) vm.finishWelcome() else vm.closeOverlay() }
     BackHandler(enabled = overlay == null && project.step.previous != null) { vm.goTo(project.step.previous!!) }
 
     pdfChoice?.let { PdfPageDialog(it, onPick = vm::choosePdfPage) }
@@ -130,16 +150,18 @@ fun AmantranApp(vm: AppController = (LocalContext.current.applicationContext as 
 /** What stops the host moving on from a step, or null when they can. */
 fun blocker(project: Project, step: Step): String? = when (step) {
     Step.CARD -> when {
-        project.card == null -> "Choose your card to continue"
-        !project.namePlaced -> "Place the guest's name on the card"
+        project.card == null -> t("Choose your card to continue", "आगे बढ़ने के लिए कार्ड चुनें", "આગળ વધવા માટે કાર્ડ પસંદ કરો")
+        !project.namePlaced -> t("Place the guest's name on the card", "कार्ड पर मेहमान के नाम की जगह तय करें", "કાર્ડ પર મહેમાનના નામની જગ્યા નક્કી કરો")
         else -> null
     }
-    Step.GUESTS -> if (project.guests.isEmpty()) "Add at least one guest" else null
+    Step.GUESTS -> if (project.guests.isEmpty()) t("Add at least one guest", "कम से कम एक मेहमान जोड़ें", "ઓછામાં ઓછો એક મહેમાન ઉમેરો") else null
     Step.NAMES, Step.FUNCTIONS -> null
     Step.MESSAGE -> when {
-        project.message.body.isBlank() -> "Write a message"
-        ProjectLogic.tagsMissingValues(project).isNotEmpty() ->
-            "Give a value to " + ProjectLogic.tagsMissingValues(project).joinToString { "{$it}" }
+        project.message.body.isBlank() -> t("Write a message", "संदेश लिखें", "સંદેશ લખો")
+        ProjectLogic.tagsMissingValues(project).isNotEmpty() -> {
+            val tags = ProjectLogic.tagsMissingValues(project).joinToString { "{$it}" }
+            t("Give a value to $tags", "$tags का मान भरें", "$tags ની કિંમત ભરો")
+        }
         else -> null
     }
     Step.SEND -> null
@@ -149,7 +171,6 @@ fun blocker(project: Project, step: Step): String? = when (step) {
 fun reachable(project: Project, step: Step): Boolean =
     Step.entries.takeWhile { it != step }.all { blocker(project, it) == null }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StepsScaffold(vm: AppController, project: Project) {
     val step = project.step
@@ -158,100 +179,82 @@ private fun StepsScaffold(vm: AppController, project: Project) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(step.title, fontWeight = FontWeight.SemiBold)
-                        Text("Step ${step.ordinal + 1} of ${Step.entries.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                navigationIcon = {
-                    if (step.previous != null) {
-                        IconButton(onClick = { vm.goTo(step.previous!!) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to ${step.previous!!.title}")
+            Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(horizontal = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        if (step.previous != null) {
+                            IconButton(onClick = { vm.goTo(step.previous!!) }) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, t("Back", "पीछे", "પાછળ"), tint = Palette.Rose, modifier = Modifier.size(30.dp))
+                            }
                         }
                     }
-                },
-                actions = {
-                    IconButton(onClick = { vm.openOverlay(Overlay.SETTINGS) }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                    Text(
+                        stepOf(step.ordinal + 1, Step.entries.size),
+                        Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    IconButton(onClick = { vm.openOverlay(Overlay.HELP) }) {
+                        Icon(Icons.Outlined.Info, t("Help for this step", "इस चरण की मदद", "આ પગલાની મદદ"), tint = Palette.Rose, modifier = Modifier.size(26.dp))
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+                    IconButton(onClick = { vm.openOverlay(Overlay.SETTINGS) }) {
+                        Icon(Icons.Outlined.Settings, t("Settings", "सेटिंग", "સેટિંગ"), tint = Palette.Rose, modifier = Modifier.size(24.dp))
+                    }
+                }
+                StepProgress(project, onJump = vm::goTo)
+                Text(step.label, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp))
+            }
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
-                Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    val hint = block ?: if (needsLook > 0) "$needsLook guest${if (needsLook == 1) "" else "s"} can't be sent until fixed" else null
+            val next = step.next
+            val hint = block ?: if (needsLook > 0) t(
+                "$needsLook guest(s) can't be sent until fixed",
+                "$needsLook मेहमान ठीक किए बिना नहीं भेजे जा सकते",
+                "$needsLook મહેમાન સુધાર્યા વિના મોકલી શકાશે નહીં",
+            ) else null
+            if (next != null || hint != null) {
+                Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
                     if (hint != null) {
-                        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(), textAlign = TextAlign.Center)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (step.previous != null) {
-                            OutlinedButton(onClick = { vm.goTo(step.previous!!) }, contentPadding = PaddingValues(horizontal = 16.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Back")
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        step.next?.let { next ->
-                            Button(onClick = { vm.goTo(next) }, enabled = block == null) {
-                                Text("Next: ${next.short}")
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
-                            }
-                        }
-                    }
+                    if (next != null) PrimaryButton(continueTo(next), onClick = { vm.goTo(next) }, enabled = block == null)
                 }
             }
         },
         snackbarHost = { SnackbarHost(LocalSnackbar.current) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
-            StepIndicator(project, onJump = vm::goTo)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (step) {
-                    Step.CARD -> CardScreen(vm, project)
-                    Step.GUESTS -> GuestsScreen(vm, project)
-                    Step.NAMES -> NamesScreen(vm, project)
-                    Step.FUNCTIONS -> FunctionsScreen(vm, project)
-                    Step.MESSAGE -> MessageScreen(vm, project)
-                    Step.SEND -> SendScreen(vm, project)
-                }
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
+            when (step) {
+                Step.CARD -> CardScreen(vm, project)
+                Step.GUESTS -> GuestsScreen(vm, project)
+                Step.NAMES -> NamesScreen(vm, project)
+                Step.FUNCTIONS -> FunctionsScreen(vm, project)
+                Step.MESSAGE -> MessageScreen(vm, project)
+                Step.SEND -> SendScreen(vm, project)
             }
         }
     }
 }
 
+/** Six thin bars, one per step: filled up to the current one. Tap a reached step to jump back. */
 @Composable
-private fun StepIndicator(project: Project, onJump: (Step) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun StepProgress(project: Project, onJump: (Step) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Step.entries.forEach { s ->
-            val current = s == project.step
-            val done = s.ordinal < project.step.ordinal
-            val canGo = reachable(project, s)
-            val colors = MaterialTheme.colorScheme
-            Row(
+            val canGo = reachable(project, s) && s != project.step
+            Box(
                 Modifier
-                    .clip(CircleShape)
-                    .background(if (current) colors.primary else if (done) colors.primaryContainer else colors.surfaceContainerHigh)
-                    .clickable(enabled = canGo && !current) { onJump(s) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .weight(1f)
+                    .height(20.dp)
+                    .clickable(enabled = canGo) { onJump(s) },
+                contentAlignment = Alignment.Center,
             ) {
-                val fg = if (current) colors.onPrimary else if (done) colors.onPrimaryContainer else if (canGo) colors.onSurface else colors.outline
-                if (done) Icon(Icons.Filled.Check, null, tint = fg, modifier = Modifier.size(14.dp))
-                else Text("${s.ordinal + 1}", color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(4.dp))
-                Text(s.short, color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(
+                    Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                        .background(if (s.ordinal <= project.step.ordinal) Palette.Rose else Color(0xFFD1D1D6)),
+                )
             }
         }
     }

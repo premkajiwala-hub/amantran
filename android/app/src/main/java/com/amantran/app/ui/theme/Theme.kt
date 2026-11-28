@@ -1,75 +1,87 @@
 package com.amantran.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-private val Maroon = Color(0xFF8B1E2D)
-private val MaroonDark = Color(0xFF5E0F1B)
-private val Gold = Color(0xFFC8902E)
-private val Cream = Color(0xFFFFF8F0)
+/** Amantran's light, Apple-style palette: grey grouped background, white cards, one rose accent. */
+object Palette {
+    val Rose = Color(0xFFD92D66)
+    val RoseDeep = Color(0xFFC21F58)
+    val RoseTint = Color(0xFFFDE7EF)
+    val Ink = Color(0xFF1D1D1F)
+    val Secondary = Color(0xFF6E6E73)
+    val Grouped = Color(0xFFF2F2F7)
+    val Card = Color(0xFFFFFFFF)
+    val Separator = Color(0xFFE5E5EA)
+    val Fill = Color(0xFFEFEFF4)
+    val Green = Color(0xFF1F9D55)
+    val GreenTint = Color(0xFFE6F6EC)
+    val Amber = Color(0xFFC88A00)
+    val AmberTint = Color(0xFFFFF4D6)
+    val Blue = Color(0xFF0A84FF)
+    val BlueTint = Color(0xFFE8F2FF)
+}
 
 private val Light = lightColorScheme(
-    primary = Maroon,
+    primary = Palette.Rose,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDADC),
-    onPrimaryContainer = MaroonDark,
-    secondary = Gold,
+    primaryContainer = Palette.RoseTint,
+    onPrimaryContainer = Palette.RoseDeep,
+    secondary = Palette.Amber,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFE6BF),
-    onSecondaryContainer = Color(0xFF4A3000),
-    tertiary = Color(0xFF2E6B4F),
+    secondaryContainer = Palette.AmberTint,
+    onSecondaryContainer = Color(0xFF5C4000),
+    tertiary = Palette.Green,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFC9F0DA),
-    onTertiaryContainer = Color(0xFF0B3D27),
-    background = Cream,
-    onBackground = Color(0xFF2A2118),
-    surface = Cream,
-    onSurface = Color(0xFF2A2118),
-    surfaceVariant = Color(0xFFF3E6DA),
-    onSurfaceVariant = Color(0xFF5A4A3E),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFFF2E6),
-    surfaceContainer = Color(0xFFFBEBDD),
-    surfaceContainerHigh = Color(0xFFF6E4D4),
-    surfaceContainerHighest = Color(0xFFF0DDCB),
-    outline = Color(0xFF8E7B6C),
-    outlineVariant = Color(0xFFE0CDBE),
-    error = Color(0xFFB3261E),
+    tertiaryContainer = Palette.GreenTint,
+    onTertiaryContainer = Color(0xFF0B4D28),
+    background = Palette.Grouped,
+    onBackground = Palette.Ink,
+    surface = Palette.Card,
+    onSurface = Palette.Ink,
+    surfaceVariant = Palette.Fill,
+    onSurfaceVariant = Palette.Secondary,
+    surfaceContainerLowest = Palette.Card,
+    surfaceContainerLow = Palette.Card,
+    surfaceContainer = Palette.Card,
+    surfaceContainerHigh = Palette.Fill,
+    surfaceContainerHighest = Color(0xFFE5E5EA),
+    outline = Color(0xFFAEAEB2),
+    outlineVariant = Palette.Separator,
+    error = Color(0xFFD70015),
+    errorContainer = Color(0xFFFFE5E7),
+    onErrorContainer = Color(0xFF8A0010),
 )
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFFFFB3B8),
-    onPrimary = Color(0xFF5E0F1B),
-    primaryContainer = Color(0xFF7A1626),
-    onPrimaryContainer = Color(0xFFFFDADC),
-    secondary = Color(0xFFF0C177),
-    onSecondary = Color(0xFF452B00),
-    secondaryContainer = Color(0xFF5E4100),
-    onSecondaryContainer = Color(0xFFFFE6BF),
-    tertiary = Color(0xFF9DD5B9),
-    onTertiary = Color(0xFF0B3D27),
-    tertiaryContainer = Color(0xFF1F5139),
-    onTertiaryContainer = Color(0xFFC9F0DA),
-    background = Color(0xFF1C1612),
-    onBackground = Color(0xFFF0E0D3),
-    surface = Color(0xFF1C1612),
-    onSurface = Color(0xFFF0E0D3),
-    surfaceVariant = Color(0xFF4A3E35),
-    onSurfaceVariant = Color(0xFFD8C4B5),
-    surfaceContainerLowest = Color(0xFF15100D),
-    surfaceContainerLow = Color(0xFF241D18),
-    surfaceContainer = Color(0xFF29211C),
-    surfaceContainerHigh = Color(0xFF332B25),
-    surfaceContainerHighest = Color(0xFF3E3530),
-    outline = Color(0xFFA08D7F),
-    outlineVariant = Color(0xFF4A3E35),
-)
+private val Type = Typography().run {
+    copy(
+        headlineLarge = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineMedium = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+        titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+        bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+        labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+    )
+}
 
 @Composable
 fun AmantranTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    MaterialTheme(
+        colorScheme = Light,
+        typography = Type,
+        shapes = Shapes(small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp), large = RoundedCornerShape(18.dp)),
+        content = content,
+    )
 }

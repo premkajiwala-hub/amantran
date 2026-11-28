@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Full-screen pages that open on top of the six steps. Back closes them. */
-enum class Overlay { SETTINGS, PLACE_NAME, CONTACTS }
+enum class Overlay { SETTINGS, PLACE_NAME, CONTACTS, HELP, GUIDE, WELCOME }
 
 data class UiMessage(val text: String, val actionLabel: String? = null, val onAction: (() -> Unit)? = null)
 
@@ -140,6 +140,7 @@ class AppController(private val app: Application) {
             // A card record without its picture (e.g. storage cleared) means choosing the card again.
             _project.value = if (p.card != null && preview == null) p.copy(card = null, step = Step.CARD) else p
             _preview.value = preview
+            if (!settings.onboarded) _overlay.value = Overlay.WELCOME
             _loaded.value = true
         }
     }
@@ -175,6 +176,17 @@ class AppController(private val app: Application) {
 
     fun closeOverlay() {
         if (_overlay.value == Overlay.PLACE_NAME) update { it.copy(namePlaced = it.card != null) }
+        _overlay.value = null
+    }
+
+    /** Changes the language of the app's own screens. */
+    fun setAppLanguage(lang: Lang) {
+        settings.appLanguage = lang.code
+        com.amantran.app.model.L10n.lang = lang
+    }
+
+    fun finishWelcome() {
+        settings.onboarded = true
         _overlay.value = null
     }
 
