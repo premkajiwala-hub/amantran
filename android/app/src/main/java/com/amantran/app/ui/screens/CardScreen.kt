@@ -103,7 +103,7 @@ fun CardScreen(vm: AppController, project: Project) {
         if (card == null || bmp == null) {
             Section(
                 title = t("Choose your card", "अपना कार्ड चुनें", "તમારું કાર્ડ પસંદ કરો"),
-                subtitle = t("A photo or PDF of your wedding card. Amantran writes each guest's name on a copy; your card itself isn't changed.", "आपके शादी के कार्ड की फ़ोटो या PDF। Amantran हर मेहमान का नाम एक कॉपी पर लिखता है; आपका कार्ड नहीं बदलता।", "તમારા લગ્નના કાર્ડનો ફોટો કે PDF. Amantran દરેક મહેમાનનું નામ એક નકલ પર લખે છે; તમારું કાર્ડ બદલાતું નથી."),
+                subtitle = t("A photo or PDF of your invitation card. Amantran writes each guest's name on a copy; your card itself isn't changed.", "आपके निमंत्रण कार्ड की फ़ोटो या PDF। Amantran हर मेहमान का नाम एक कॉपी पर लिखता है; आपका कार्ड नहीं बदलता।", "તમારા આમંત્રણ કાર્ડનો ફોટો કે PDF. Amantran દરેક મહેમાનનું નામ એક નકલ પર લખે છે; તમારું કાર્ડ બદલાતું નથી."),
             ) {
                 Button(onClick = choose, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Icon(Icons.Filled.Add, null)

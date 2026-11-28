@@ -177,9 +177,9 @@ private fun ColumnScope.WelcomePage() {
         Text("Amantran", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp))
         Text(
             t(
-                "Send your wedding card to every guest on WhatsApp, each with their own name on it.",
-                "अपना शादी का कार्ड हर मेहमान को WhatsApp पर भेजें, हर कार्ड पर उनका अपना नाम।",
-                "તમારું લગ્નનું કાર્ડ દરેક મહેમાનને WhatsApp પર મોકલો, દરેક કાર્ડ પર તેમનું પોતાનું નામ.",
+                "Send your invitation card to every guest on WhatsApp, each with their own name on it.",
+                "अपना निमंत्रण कार्ड हर मेहमान को WhatsApp पर भेजें, हर कार्ड पर उनका अपना नाम।",
+                "તમારું આમંત્રણ કાર્ડ દરેક મહેમાનને WhatsApp પર મોકલો, દરેક કાર્ડ પર તેમનું પોતાનું નામ.",
             ),
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
