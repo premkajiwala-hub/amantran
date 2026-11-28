@@ -31,15 +31,20 @@ enum class NumberStatus(val label: String) {
 enum class SendStatus { PENDING, SENT, SKIPPED, NOT_ON_WHATSAPP }
 
 /** Why a contact's name was changed or needs a look before it goes on a card. */
-enum class NameFlag(val label: String) {
-    EMPTY("No name"),
-    QUALIFIER("Had extra words (College, Office…)"),
-    INITIALS("Initials only"),
-    RELATIONSHIP("Relationship word (Masi, Uncle…)"),
-    BUSINESS("Looks like a business"),
-    EMOJI_DIGITS("Had emoji or numbers"),
-    SINGLE_WORD("First name only"),
-    NATIVE_SCRIPT("Written in Hindi or Gujarati script"),
+enum class NameFlag {
+    EMPTY, QUALIFIER, INITIALS, RELATIONSHIP, BUSINESS, EMOJI_DIGITS, SINGLE_WORD, NATIVE_SCRIPT;
+
+    val label: String
+        get() = when (this) {
+            EMPTY -> t("No name", "नाम नहीं", "નામ નથી")
+            QUALIFIER -> t("Had extra words (College, Office…)", "फ़ालतू शब्द थे (College, Office…)", "વધારાના શબ્દ હતા (College, Office…)")
+            INITIALS -> t("Initials only", "सिर्फ़ आद्याक्षर", "ફક્ત અક્ષરો")
+            RELATIONSHIP -> t("Relationship word (Masi, Uncle…)", "रिश्ते का शब्द (मासी, अंकल…)", "સંબંધનો શબ્દ (માસી, અંકલ…)")
+            BUSINESS -> t("Looks like a business", "दुकान/कारोबार जैसा लगता है", "દુકાન/ધંધા જેવું લાગે છે")
+            EMOJI_DIGITS -> t("Had emoji or numbers", "इमोजी या अंक थे", "ઇમોજી કે આંકડા હતા")
+            SINGLE_WORD -> t("First name only", "सिर्फ़ पहला नाम", "ફક્ત પહેલું નામ")
+            NATIVE_SCRIPT -> t("Written in Hindi or Gujarati script", "हिन्दी या गुजराती लिपि में लिखा", "હિન્દી કે ગુજરાતી લિપિમાં લખેલું")
+        }
 }
 
 enum class GuestSource { CONTACTS, MANUAL, FILE }

@@ -1,5 +1,7 @@
 package com.amantran.app.ui.screens
 
+import com.amantran.app.model.t
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,21 +75,21 @@ fun NamesScreen(vm: AppController, project: Project) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Names from contacts were cleaned up for the card (extra words like \"College\" removed). Tap a guest to change their name or number.",
+                    t("Names from contacts were cleaned up for the card (extra words like \"College\" removed). Tap a guest to change their name or number.", "कार्ड के लिए कॉन्टैक्ट के नाम ठीक किए गए हैं (\"College\" जैसे फ़ालतू शब्द हटाए गए)। नाम या नंबर बदलने के लिए मेहमान पर टैप करें।", "કાર્ડ માટે કોન્ટેક્ટનાં નામ સુધાર્યાં છે (\"College\" જેવા વધારાના શબ્દ કાઢ્યા છે). નામ કે નંબર બદલવા મહેમાન પર ટૅપ કરો."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = onlyLook, onClick = { onlyLook = true }, label = { Text("Needs a look ($lookCount)") })
-                    FilterChip(selected = !onlyLook, onClick = { onlyLook = false }, label = { Text("All (${guests.size})") })
+                    FilterChip(selected = onlyLook, onClick = { onlyLook = true }, label = { Text(t("Needs a look ($lookCount)", "देखना ज़रूरी ($lookCount)", "જોવું જરૂરી ($lookCount)")) })
+                    FilterChip(selected = !onlyLook, onClick = { onlyLook = false }, label = { Text(t("All (${guests.size})", "सभी (${guests.size})", "બધા (${guests.size})")) })
                 }
                 if (lookCount > 0) {
                     TextButton(onClick = {
                         vm.update { p -> p.copy(guests = p.guests.map { g -> if (ProjectLogic.guestIssues(g, p.guests).none { it in ProjectLogic.BLOCKING }) g.copy(reviewed = true) else g }) }
-                    }) { Text("Mark the rest as checked") }
+                    }) { Text(t("Mark the rest as checked", "बाकी सबको जाँचा हुआ मानें", "બાકીના બધાને તપાસેલા ગણો")) }
                 }
                 ScriptSection(vm, project)
-                if (shown.isEmpty()) Banner(if (onlyLook) "All names checked." else "No guests yet.", tone = Tone.GOOD)
+                if (shown.isEmpty()) Banner(if (onlyLook) t("All names checked.", "सारे नाम जाँच लिए गए।", "બધાં નામ તપાસાઈ ગયાં.") else t("No guests yet.", "अभी कोई मेहमान नहीं।", "હજી કોઈ મહેમાન નથી."), tone = Tone.GOOD)
             }
         }
         items(shown, key = { it.id }) { g ->
@@ -113,18 +115,18 @@ fun NamesScreen(vm: AppController, project: Project) {
 @Composable
 private fun ScriptSection(vm: AppController, project: Project) {
     Section(
-        title = "Names in Gujarati or Hindi",
-        subtitle = "For messages in Gujarati or Hindi, write every name in that script so it doesn't show in English. Free, on this phone; check them after.",
+        title = t("Names in Gujarati or Hindi", "गुजराती या हिन्दी में नाम", "ગુજરાતી કે હિન્દીમાં નામ"),
+        subtitle = t("For messages in Gujarati or Hindi, write every name in that script so it doesn't show in English. Free, on this phone; check them after.", "गुजराती या हिन्दी संदेश के लिए हर नाम उसी लिपि में लिखें ताकि अंग्रेज़ी में न दिखे। मुफ़्त, इसी फ़ोन पर; बाद में जाँच लें।", "ગુજરાતી કે હિન્દી સંદેશ માટે દરેક નામ તે જ લિપિમાં લખો જેથી અંગ્રેજીમાં ન દેખાય. મફત, આ જ ફોન પર; પછી તપાસી લો."),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { vm.convertNames(Lang.GU) }) { Text("ગુજરાતી") }
             OutlinedButton(onClick = { vm.convertNames(Lang.HI) }) { Text("हिन्दी") }
-            if (project.guests.any { it.latinName != null }) TextButton(onClick = vm::restoreLatinNames) { Text("Back to English") }
+            if (project.guests.any { it.latinName != null }) TextButton(onClick = vm::restoreLatinNames) { Text(t("Back to English", "वापस अंग्रेज़ी में", "પાછા અંગ્રેજીમાં")) }
         }
         val gu = project.guests.count { it.nativeNames[Lang.GU] != null }
         val hi = project.guests.count { it.nativeNames[Lang.HI] != null }
         if (gu + hi > 0) {
-            Text("Written so far: ${gu} in ગુજરાતી, ${hi} in हिन्दी. Tap a guest to correct a spelling.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Written so far: ${gu} in ગુજરાતી, ${hi} in हिन्दी. Tap a guest to correct a spelling.", "अब तक: ${gu} ગુજરાતી में, ${hi} हिन्दी में। वर्तनी सुधारने के लिए मेहमान पर टैप करें।", "અત્યાર સુધી: ${gu} ગુજરાતીમાં, ${hi} हिन्दीમાં. જોડણી સુધારવા મહેમાન પર ટૅપ કરો."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -135,19 +137,19 @@ private fun NameRow(g: Guest, issues: List<String>, onClick: () -> Unit) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(g.name.ifBlank { "(no name)" }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(g.name.ifBlank { t("(no name)", "(नाम नहीं)", "(નામ નથી)") }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (g.contactName.isNotBlank() && g.contactName != g.name) {
-                    Text("In contacts: ${g.contactName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("In contacts: ${g.contactName}", "कॉन्टैक्ट में: ${g.contactName}", "કોન્ટેક્ટમાં: ${g.contactName}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(g.phone.ifBlank { "No number" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(g.phone.ifBlank { t("No number", "नंबर नहीं", "નંબર નથી") }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // "First name only" stops mattering once the host adds a surname.
-                val notes = issues + g.flags.filter { it != NameFlag.SINGLE_WORD || !g.name.trim().contains(' ') }.map { it.label }
+                val notes = issues + g.flags.filter { it != NameFlag.SINGLE_WORD || !g.name.trim().contains(' ') }.map { it.name }
                 if (notes.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         notes.distinct().forEach { n ->
                             val blocking = n in ProjectLogic.BLOCKING || n == ProjectLogic.ISSUE_NOT_ON_WHATSAPP
                             Pill(
-                                n,
+                                ProjectLogic.issueLabel(n),
                                 if (blocking) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
                                 if (blocking) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                             )
@@ -159,7 +161,7 @@ private fun NameRow(g: Guest, issues: List<String>, onClick: () -> Unit) {
             val ok = g.reviewed && issues.none { it in ProjectLogic.BLOCKING }
             Icon(
                 if (ok) Icons.Filled.CheckCircle else if (issues.any { it in ProjectLogic.BLOCKING }) Icons.Filled.Warning else Icons.Filled.Edit,
-                contentDescription = if (ok) "Checked" else "Needs a look",
+                contentDescription = if (ok) t("Checked", "जाँचा हुआ", "તપાસેલું") else t("Needs a look", "देखना ज़रूरी", "જોવું જરૂરી"),
                 tint = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
             )
         }
@@ -178,12 +180,12 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit guest") },
+        title = { Text(t("Edit guest", "मेहमान बदलें", "મહેમાન બદલો")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
-                    label = { Text("Name on the card") },
+                    label = { Text(t("Name on the card", "कार्ड पर नाम", "કાર્ડ પર નામ")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -197,14 +199,14 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                     FilterChip(selected = NameChips.hasFamily(name), onClick = { name = NameChips.toggleFamily(name) }, label = { Text("& Family") })
                 }
                 if (guest.contactName.isNotBlank()) {
-                    Text("Saved in contacts as: ${guest.contactName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Saved in contacts as: ${guest.contactName}", "कॉन्टैक्ट में ऐसे सहेजा: ${guest.contactName}", "કોન્ટેક્ટમાં આ રીતે સાચવેલું: ${guest.contactName}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (guest.flags.isNotEmpty()) {
                     Text(guest.flags.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedTextField(
                     value = phone, onValueChange = { phone = it },
-                    label = { Text("WhatsApp number") },
+                    label = { Text(t("WhatsApp number", "WhatsApp नंबर", "WhatsApp નંબર")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     supportingText = { Text(numberHint(check.status, phone.isBlank())) },
@@ -213,22 +215,22 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                 )
                 OutlinedTextField(
                     value = nameGu, onValueChange = { nameGu = it },
-                    label = { Text("Name in ગુજરાતી (for Gujarati messages)") },
+                    label = { Text(t("Name in ગુજરાતી (for Gujarati messages)", "ગુજરાતી में नाम (गुजराती संदेश के लिए)", "ગુજરાતીમાં નામ (ગુજરાતી સંદેશ માટે)")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = nameHi, onValueChange = { nameHi = it },
-                    label = { Text("Name in हिन्दी (for Hindi messages)") },
+                    label = { Text(t("Name in हिन्दी (for Hindi messages)", "हिन्दी में नाम (हिन्दी संदेश के लिए)", "હિન્દીમાં નામ (હિન્દી સંદેશ માટે)")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Not on WhatsApp", Modifier.weight(1f))
+                    Text(t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી"), Modifier.weight(1f))
                     Switch(checked = notOnWhatsApp, onCheckedChange = { notOnWhatsApp = it })
                 }
                 TextButton(onClick = onRemove) {
                     Icon(Icons.Filled.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.width(6.dp))
-                    Text("Remove from the list", color = MaterialTheme.colorScheme.error)
+                    Text(t("Remove from the list", "सूची से हटाएँ", "યાદીમાંથી કાઢો"), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -245,8 +247,8 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                     nameHi.trim().takeIf { it.isNotEmpty() }?.let { put(Lang.HI, it) }
                 }
                 onSave(withPhone.copy(name = name.replace(Regex("\\s+"), " ").trim(), onWhatsApp = wa, nativeNames = native))
-            }) { Text("Save") }
+            }) { Text(t("Save", "सहेजें", "સાચવો")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
     )
 }

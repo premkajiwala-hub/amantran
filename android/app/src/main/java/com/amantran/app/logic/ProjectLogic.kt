@@ -49,6 +49,16 @@ object ProjectLogic {
     const val ISSUE_SAME_NAME = "Same name, different number"
     const val ISSUE_NOT_ON_WHATSAPP = "Not on WhatsApp"
 
+    /** An issue or name flag in the app's language, for display. */
+    fun issueLabel(key: String): String = when (key) {
+        ISSUE_NO_NAME -> com.amantran.app.model.t("No name", "नाम नहीं", "નામ નથી")
+        ISSUE_NUMBER -> com.amantran.app.model.t("Number needs fixing", "नंबर ठीक करना है", "નંબર સુધારવો પડશે")
+        ISSUE_SAME_NUMBER -> com.amantran.app.model.t("Same number twice", "एक ही नंबर दो बार", "એક જ નંબર બે વાર")
+        ISSUE_SAME_NAME -> com.amantran.app.model.t("Same name, different number", "एक ही नाम, अलग नंबर", "એક જ નામ, અલગ નંબર")
+        ISSUE_NOT_ON_WHATSAPP -> com.amantran.app.model.t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી")
+        else -> com.amantran.app.model.NameFlag.entries.firstOrNull { it.name == key }?.label ?: key
+    }
+
     /** Issues that stop a card from being sent until they're fixed. */
     val BLOCKING = setOf(ISSUE_NO_NAME, ISSUE_NUMBER, ISSUE_SAME_NUMBER)
 
