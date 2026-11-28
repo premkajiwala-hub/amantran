@@ -20,7 +20,8 @@ import kotlin.math.abs
 
 /**
  * A small Amantran panel that floats over WhatsApp while the host sends cards, so they can say
- * "Sent" and jump to the next guest without switching back to Amantran each time. It only
+ * "Sent", skip a guest, or move to the previous or next guest without switching back to
+ * Amantran each time. It only
  * shows Amantran's own buttons; it never reads or taps anything inside WhatsApp.
  * Needs Android's "Display over other apps" permission, which the host gives once.
  */
@@ -28,15 +29,23 @@ object NextGuestBubble {
     interface Actions {
         fun sent()
         fun skip()
-        fun retry()
+        fun previous()
+        fun next()
         fun openApp()
     }
 
     sealed interface State {
-        data class Waiting(val name: String, val sent: Int, val total: Int) : State
+        /** A guest's chat is open. [alreadySent] when the host went back to someone already sent. */
+        data class Waiting(
+            val name: String, val sent: Int, val total: Int,
+            val hasPrevious: Boolean, val hasNext: Boolean, val alreadySent: Boolean,
+        ) : State
         data class Preparing(val name: String) : State
+        /** Every guest has their card. */
         data class Done(val sent: Int, val total: Int) : State
-        data class Error(val message: String) : State
+        /** Nobody is left waiting, but some were skipped or failed. */
+        data class Remaining(val sent: Int, val total: Int, val skipped: Int, val failed: Int) : State
+        data class Error(val message: String, val hasPrevious: Boolean, val hasNext: Boolean) : State
     }
 
     private var root: LinearLayout? = null
@@ -136,6 +145,7 @@ object NextGuestBubble {
         val progress = when (state) {
             is State.Waiting -> com.amantran.app.model.t("${state.sent} of ${state.total} sent", "${state.total} में से ${state.sent} भेजे", "${state.total} માંથી ${state.sent} મોકલ્યા")
             is State.Done -> com.amantran.app.model.t("${state.sent} of ${state.total} sent", "${state.total} में से ${state.sent} भेजे", "${state.total} માંથી ${state.sent} મોકલ્યા")
+            is State.Remaining -> com.amantran.app.model.t("${state.sent} of ${state.total} sent", "${state.total} में से ${state.sent} भेजे", "${state.total} માંથી ${state.sent} મોકલ્યા")
             else -> ""
         }
         val title = TextView(app).apply {
@@ -212,20 +222,31 @@ object NextGuestBubble {
         outer.addView(hint)
         val full = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
+        /** Previous · Skip · Next, with the buttons that can't be used faded out. */
+        fun navRow(hasPrevious: Boolean, hasNext: Boolean, withSkip: Boolean): LinearLayout {
+            val row = LinearLayout(app).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, app.dp(8f), 0, 0)
+            }
+            fun add(label: String, enabled: Boolean, onClick: () -> Unit) {
+                if (row.childCount > 0) row.addView(View(app), LinearLayout.LayoutParams(app.dp(8f), 1))
+                val b = app.button(label, muted, light) { if (enabled) onClick() }
+                if (!enabled) { b.alpha = 0.35f; b.isClickable = false }
+                row.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            add(t("◀  Previous", "◀  पिछला", "◀  પાછળનું"), hasPrevious) { actions.previous() }
+            if (withSkip) add(t("Skip", "छोड़ें", "છોડો"), true) { actions.skip() }
+            add(t("Next  ▶", "अगला  ▶", "આગળનું  ▶"), hasNext) { actions.next() }
+            return row
+        }
+
         when (state) {
             is State.Waiting -> {
-                body.text = com.amantran.app.model.t("Sent to ${state.name}?", "${state.name} को भेजा?", "${state.name} ને મોકલ્યું?")
-                hint.text = t("Tap Send in WhatsApp first, then confirm here.", "पहले WhatsApp में Send दबाएँ, फिर यहाँ पक्का करें।", "પહેલાં WhatsApp માં Send દબાવો, પછી અહીં ખાતરી કરો.")
+                body.text = if (state.alreadySent) t("${state.name} · already sent", "${state.name} · पहले ही भेजा", "${state.name} · પહેલેથી મોકલ્યું")
+                else t("Sending to ${state.name}", "${state.name} को भेज रहे हैं", "${state.name} ને મોકલીએ છીએ")
+                hint.text = t("Tap Send in WhatsApp, then Sent · next guest here.", "WhatsApp में Send दबाएँ, फिर यहाँ भेजा · अगला मेहमान दबाएँ।", "WhatsApp માં Send દબાવો, પછી અહીં મોકલ્યું · આગળનો મહેમાન દબાવો.")
                 outer.addView(app.button(t("✓  Sent · next guest", "✓  भेजा · अगला मेहमान", "✓  મોકલ્યું · આગળનો મહેમાન"), green, Color.WHITE) { actions.sent() }, full)
-                val row = LinearLayout(app).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, app.dp(8f), 0, 0)
-                }
-                val half = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                row.addView(app.button(t("Open again", "फिर खोलें", "ફરી ખોલો"), muted, light) { actions.retry() }, half)
-                row.addView(View(app), LinearLayout.LayoutParams(app.dp(8f), 1))
-                row.addView(app.button(t("Skip", "छोड़ें", "છોડો"), muted, light) { actions.skip() }, half)
-                outer.addView(row, full)
+                outer.addView(navRow(state.hasPrevious, state.hasNext, withSkip = true), full)
             }
             is State.Preparing -> {
                 body.text = com.amantran.app.model.t("Opening ${state.name}…", "${state.name} खुल रहा है…", "${state.name} ખૂલે છે…")
@@ -233,12 +254,19 @@ object NextGuestBubble {
             }
             is State.Done -> {
                 body.text = t("All done 🎉", "सब हो गया 🎉", "બધું થઈ ગયું 🎉")
-                hint.text = t("Everyone you can send to has their card.", "जिन्हें भेज सकते थे, सबको कार्ड मिल गया।", "જેમને મોકલી શકાય તે બધાને કાર્ડ મળી ગયું.")
+                hint.text = t("Every guest has their card.", "हर मेहमान को कार्ड मिल गया।", "દરેક મહેમાનને કાર્ડ મળી ગયું.")
+                outer.addView(app.button(t("Back to Amantran", "Amantran पर वापस", "Amantran પર પાછા"), maroon, Color.WHITE) { actions.openApp() }, full)
+            }
+            is State.Remaining -> {
+                body.text = t("${state.skipped} skipped, ${state.failed} failed", "${state.skipped} छोड़े, ${state.failed} नहीं गए", "${state.skipped} છોડ્યા, ${state.failed} ન ગયા")
+                hint.text = t("Everyone else has their card. Open Amantran to send the rest from Message status.", "बाकी सबको कार्ड मिल गया। बचे हुए भेजने के लिए Amantran खोलें।", "બાકી બધાને કાર્ડ મળી ગયું. બાકીના મોકલવા Amantran ખોલો.")
                 outer.addView(app.button(t("Back to Amantran", "Amantran पर वापस", "Amantran પર પાછા"), maroon, Color.WHITE) { actions.openApp() }, full)
             }
             is State.Error -> {
                 body.text = t("Couldn't open WhatsApp", "WhatsApp नहीं खुला", "WhatsApp ન ખૂલ્યું")
                 hint.text = state.message
+                outer.addView(navRow(state.hasPrevious, state.hasNext, withSkip = false), full)
+                outer.addView(View(app), LinearLayout.LayoutParams(1, app.dp(8f)))
                 outer.addView(app.button(t("Back to Amantran", "Amantran पर वापस", "Amantran પર પાછા"), maroon, Color.WHITE) { actions.openApp() }, full)
             }
         }

@@ -635,6 +635,25 @@ class AppController(private val app: Application) {
     fun nextToSend(p: Project = _project.value, skip: String? = null): Guest? =
         p.guests.firstOrNull { it.id != skip && it.sendStatus == SendStatus.PENDING && sendable(p, it) }
 
+    /** The guest shown on the floating panel, for Previous and Next. */
+    private var panelGuest: String? = null
+
+    /** Guests the panel can move between, in list order. */
+    private fun route(p: Project = _project.value) = p.guests.filter { sendable(p, it) }
+
+    private fun neighbour(id: String?, step: Int): Guest? {
+        val list = route()
+        val i = list.indexOfFirst { it.id == id }
+        return if (i < 0) null else list.getOrNull(i + step)
+    }
+
+    /** The first guest still waiting after [after] in list order, else the first one waiting. */
+    private fun nextWaiting(after: String?): Guest? {
+        val list = route().filter { it.sendStatus == SendStatus.PENDING || it.id == after }
+        val i = list.indexOfFirst { it.id == after }
+        return list.drop(i + 1).firstOrNull { it.id != after } ?: list.firstOrNull { it.id != after }
+    }
+
     private fun progress(): Pair<Int, Int> {
         val p = _project.value
         return p.guests.count { it.sendStatus == SendStatus.SENT } to p.guests.size
@@ -645,18 +664,28 @@ class AppController(private val app: Application) {
      * sending from Amantran, or the app itself when the bubble sends from inside WhatsApp.
      */
     suspend fun openWhatsApp(launcher: android.content.Context, guest: Guest, direct: Boolean = true): Boolean {
+        panelGuest = guest.id
         val file = prepareCard(guest) ?: return false
         val p = _project.value
         val result = WhatsApp.share(launcher, file, ProjectLogic.messageFor(p, guest), if (direct) guest.e164 else null, p.whatsappPackage)
         if (result is WhatsApp.Result.Failed) {
             message(result.message)
-            if (NextGuestBubble.isShowing) NextGuestBubble.show(app, NextGuestBubble.State.Error(result.message), bubbleActions)
+            // The chat couldn't open: the guest is listed under Failed until it's sent another way.
+            if (guest.sendStatus != SendStatus.SENT) setSendStatus(guest.id, SendStatus.FAILED)
+            if (NextGuestBubble.isShowing) {
+                NextGuestBubble.show(app, NextGuestBubble.State.Error(result.message, neighbour(guest.id, -1) != null, neighbour(guest.id, 1) != null), bubbleActions)
+            }
             return false
         }
         awaiting = guest.id
         if (NextGuestBubble.canShow(app)) {
             val (sent, total) = progress()
-            NextGuestBubble.show(app, NextGuestBubble.State.Waiting(guest.name, sent, total), bubbleActions)
+            val g = _project.value.guests.firstOrNull { it.id == guest.id } ?: guest
+            NextGuestBubble.show(
+                app,
+                NextGuestBubble.State.Waiting(g.name, sent, total, neighbour(g.id, -1) != null, neighbour(g.id, 1) != null, g.sendStatus == SendStatus.SENT),
+                bubbleActions,
+            )
         }
         return true
     }
@@ -678,36 +707,51 @@ class AppController(private val app: Application) {
     }
 
     private fun sendNextFromBubble(after: String?) {
-        val next = nextToSend(skip = after)
+        val next = nextWaiting(after)
         if (next == null) {
             val (sent, total) = progress()
-            NextGuestBubble.show(app, NextGuestBubble.State.Done(sent, total), bubbleActions)
+            val left = route()
+            // "All done" only when every guest really has their card.
+            val state = if (left.all { it.sendStatus == SendStatus.SENT }) NextGuestBubble.State.Done(sent, total)
+            else NextGuestBubble.State.Remaining(
+                sent, total,
+                skipped = left.count { it.sendStatus == SendStatus.SKIPPED },
+                failed = left.count { it.sendStatus == SendStatus.FAILED || it.sendStatus == SendStatus.NOT_ON_WHATSAPP },
+            )
+            NextGuestBubble.show(app, state, bubbleActions)
             return
         }
-        NextGuestBubble.show(app, NextGuestBubble.State.Preparing(next.name), bubbleActions)
-        viewModelScope.launch { openWhatsApp(app, next) }
+        openFromBubble(next)
+    }
+
+    private fun openFromBubble(guest: Guest) {
+        NextGuestBubble.show(app, NextGuestBubble.State.Preparing(guest.name), bubbleActions)
+        viewModelScope.launch { openWhatsApp(app, guest) }
     }
 
     private val bubbleActions: NextGuestBubble.Actions = object : NextGuestBubble.Actions {
         override fun sent() {
-            val id = awaiting
+            val id = awaiting ?: panelGuest
             if (id != null) confirmSent(id, sent = true)
             sendNextFromBubble(id)
         }
 
         override fun skip() {
-            val id = awaiting
+            val id = awaiting ?: panelGuest
             if (id != null) {
-                setSendStatus(id, SendStatus.SKIPPED)
+                if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) setSendStatus(id, SendStatus.SKIPPED)
                 awaiting = null
             }
             sendNextFromBubble(id)
         }
 
-        override fun retry() {
-            val guest = _project.value.guests.firstOrNull { it.id == awaiting } ?: return
-            NextGuestBubble.show(app, NextGuestBubble.State.Preparing(guest.name), bubbleActions)
-            viewModelScope.launch { openWhatsApp(app, guest) }
+        // Previous and Next only move between guests; they don't change anyone's status.
+        override fun previous() {
+            neighbour(panelGuest, -1)?.let { awaiting = null; openFromBubble(it) }
+        }
+
+        override fun next() {
+            neighbour(panelGuest, 1)?.let { awaiting = null; openFromBubble(it) }
         }
 
         override fun openApp() {

@@ -28,7 +28,8 @@ enum class NumberStatus(val label: String) {
     val sendable: Boolean get() = this == VALID || this == ASSUMED_CC || this == LANDLINE || this == US
 }
 
-enum class SendStatus { PENDING, SENT, SKIPPED, NOT_ON_WHATSAPP }
+/** FAILED = WhatsApp couldn't open the guest's chat (for example the number isn't on WhatsApp). */
+enum class SendStatus { PENDING, SENT, SKIPPED, NOT_ON_WHATSAPP, FAILED }
 
 /** Why a contact's name was changed or needs a look before it goes on a card. */
 enum class NameFlag {

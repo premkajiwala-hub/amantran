@@ -1,6 +1,8 @@
 package com.amantran.app.ui.screens
 
 import com.amantran.app.model.t
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.amantran.app.ui.theme.Palette
 import androidx.compose.material3.CircularProgressIndicator
 import com.amantran.app.model.Lang
 
@@ -113,6 +115,7 @@ fun SendScreen(vm: AppController, project: Project) {
     val sendable = guests.filter { blockingIssue(it, guests) == null }
     val sent = guests.count { it.sendStatus == SendStatus.SENT }
     val chosen = guests.firstOrNull { it.id == chosenId && it.sendStatus != SendStatus.SENT }
+    var filter by rememberSaveable { mutableStateOf<StatusFilter?>(null) }
     val current = chosen ?: vm.nextToSend(project)
 
     fun open(g: Guest, direct: Boolean) {
@@ -120,6 +123,9 @@ fun SendScreen(vm: AppController, project: Project) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            StatusSection(guests, filter, onFilter = { filter = if (filter == it) null else it })
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(t("$sent of ${guests.size} sent", "${guests.size} में से $sent भेजे", "${guests.size} માંથી $sent મોકલ્યા"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -207,8 +213,15 @@ fun SendScreen(vm: AppController, project: Project) {
             }
         }
 
-        item { Text(t("All guests", "सभी मेहमान", "બધા મહેમાનો"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp)) }
-        items(guests, key = { it.id }) { g ->
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(filter?.label ?: t("All guests", "सभी मेहमान", "બધા મહેમાનો"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (filter != null) TextButton(onClick = { filter = null }) { Text(t("Show all", "सभी दिखाएँ", "બધા બતાવો")) }
+            }
+        }
+        val shownGuests = filter?.let { f -> guests.filter { f.matches(it) } } ?: guests
+        if (shownGuests.isEmpty()) item { Banner(t("No guests here.", "यहाँ कोई मेहमान नहीं।", "અહીં કોઈ મહેમાન નથી.")) }
+        items(shownGuests, key = { it.id }) { g ->
             SendRow(
                 g = g,
                 issue = blockingIssue(g, guests),
@@ -224,6 +237,55 @@ fun SendScreen(vm: AppController, project: Project) {
     editingId?.let { id ->
         project.guests.firstOrNull { it.id == id }?.let { g -> GuestEditDialog(vm, project, g, onDismiss = { editingId = null }) }
             ?: run { editingId = null }
+    }
+}
+
+/** The groups in Message status. Failed includes guests marked "Not on WhatsApp". */
+enum class StatusFilter {
+    SENT, SKIPPED, FAILED, WAITING;
+
+    val label: String
+        get() = when (this) {
+            SENT -> t("Sent", "भेजे गए", "મોકલેલા")
+            SKIPPED -> t("Skipped", "छोड़े गए", "છોડેલા")
+            FAILED -> t("Failed", "नहीं गए", "ન ગયેલા")
+            WAITING -> t("Waiting", "बाकी", "બાકી")
+        }
+
+    fun matches(g: Guest): Boolean = when (this) {
+        SENT -> g.sendStatus == SendStatus.SENT
+        SKIPPED -> g.sendStatus == SendStatus.SKIPPED
+        FAILED -> g.sendStatus == SendStatus.FAILED || g.sendStatus == SendStatus.NOT_ON_WHATSAPP
+        WAITING -> g.sendStatus == SendStatus.PENDING
+    }
+}
+
+/** Message status: how many are sent, skipped, failed and still waiting. Tap one to list them. */
+@Composable
+private fun StatusSection(guests: List<Guest>, selected: StatusFilter?, onFilter: (StatusFilter) -> Unit) {
+    Section(title = t("Message status", "संदेश की स्थिति", "સંદેશની સ્થિતિ"), subtitle = t("Tap a box to see those guests. Skipped and failed ones can be sent again from the list.", "उन मेहमानों को देखने के लिए किसी बॉक्स पर टैप करें। छोड़े और न गए मेहमानों को सूची से फिर भेज सकते हैं।", "તે મહેમાનો જોવા કોઈ બૉક્સ પર ટૅપ કરો. છોડેલા અને ન ગયેલા મહેમાનોને યાદીમાંથી ફરી મોકલી શકો.")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusFilter.entries.forEach { f ->
+                val (tint, fg) = when (f) {
+                    StatusFilter.SENT -> Palette.GreenTint to Palette.Green
+                    StatusFilter.SKIPPED -> Palette.AmberTint to Palette.Amber
+                    StatusFilter.FAILED -> Palette.RoseTint to Palette.RoseDeep
+                    StatusFilter.WAITING -> Palette.Fill to Palette.Secondary
+                }
+                Column(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tint)
+                        .then(if (selected == f) Modifier.border(2.dp, fg, RoundedCornerShape(14.dp)) else Modifier)
+                        .clickable { onFilter(f) }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(guests.count { f.matches(it) }.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = fg)
+                    Text(f.label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -448,7 +510,8 @@ private fun SendRow(
                             t("Sent", "भेजा", "મોકલ્યું") + (g.sentAt?.let { " · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) } ?: ""),
                             colors.tertiaryContainer, colors.onTertiaryContainer,
                         )
-                        g.sendStatus == SendStatus.SKIPPED -> Pill(t("Skipped", "छोड़ा", "છોડ્યું"), colors.secondaryContainer, colors.onSecondaryContainer)
+                        g.sendStatus == SendStatus.SKIPPED -> Pill(t("Skipped", "छोड़ा", "છોડ્યું"), Palette.AmberTint, Palette.Amber)
+                        g.sendStatus == SendStatus.FAILED -> Pill(t("Failed", "नहीं गया", "ન ગયું"), colors.errorContainer, colors.onErrorContainer)
                         g.sendStatus == SendStatus.NOT_ON_WHATSAPP -> Pill(t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી"), colors.secondaryContainer, colors.onSecondaryContainer)
                         isCurrent -> Pill(t("Next", "अगला", "આગળ"), colors.primary, colors.onPrimary)
                         else -> Pill(t("Waiting", "बाकी", "બાકી"), colors.surfaceContainerHigh, colors.onSurfaceVariant)
