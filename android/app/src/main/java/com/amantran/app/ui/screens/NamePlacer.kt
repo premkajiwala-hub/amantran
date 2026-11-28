@@ -97,7 +97,7 @@ import com.amantran.app.model.TextAlign
 import com.amantran.app.model.TextSlot
 import com.amantran.app.platform.CardFonts
 import com.amantran.app.platform.CardPainter
-import com.amantran.app.ui.AppViewModel
+import com.amantran.app.ui.AppController
 import com.amantran.app.ui.components.LocalSnackbar
 import com.amantran.app.ui.components.Section
 import kotlin.math.roundToInt
@@ -225,7 +225,7 @@ fun SlotCanvas(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun NamePlacerScreen(vm: AppViewModel, onDone: () -> Unit) {
+fun NamePlacerScreen(vm: AppController, onDone: () -> Unit) {
     val project by vm.project.collectAsStateWithLifecycle()
     val preview by vm.preview.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf(project.nameSlot?.id ?: "name") }
@@ -434,8 +434,8 @@ fun NamePlacerScreen(vm: AppViewModel, onDone: () -> Unit) {
     if (addingText) {
         AddTextDialog(
             project = project,
-            onAdd = { label, value ->
-                selectedId = vm.addExtraSlot(label, value)
+            onAdd = { label, value, kind ->
+                selectedId = vm.addExtraSlot(label, value, kind)
                 addingText = false
             },
             onDismiss = { addingText = false },
@@ -453,23 +453,22 @@ private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPoin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExtraSlotFields(vm: AppViewModel, project: Project, slot: TextSlot, onRemoved: () -> Unit) {
+private fun ExtraSlotFields(vm: AppController, project: Project, slot: TextSlot, onRemoved: () -> Unit) {
     var value by remember(slot.id) { mutableStateOf(slot.defaultValue) }
+    val persons = slot.kind == SlotKind.PERSONS
     OutlinedTextField(
         value = value,
         onValueChange = { new ->
-            val old = slot.defaultValue
             value = new
-            vm.update { p ->
-                p.copy(
-                    slots = p.slots.map { if (it.id == slot.id) it.copy(defaultValue = new) else it },
-                    // Guests who had the old wording get the new one; changes made for one guest stay.
-                    guests = p.guests.map { g -> if ((g.extras[slot.id] ?: old) == old) g.copy(extras = g.extras + (slot.id to new)) else g },
-                )
-            }
+            vm.updateSlot(slot.id) { it.copy(defaultValue = new) }
         },
-        label = { Text("Text for every guest") },
-        supportingText = { Text("You can change it for single guests on the Functions step.") },
+        label = { Text(if (persons) "Text when a guest has no group" else "Text for every guest") },
+        supportingText = {
+            Text(
+                if (persons) "Each guest's group decides what this box says (e.g. Whole family, 2). Set it on the Functions & groups step."
+                else "You can change it for one guest from the Send step (Edit for this guest).",
+            )
+        },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -482,26 +481,38 @@ private fun ExtraSlotFields(vm: AppViewModel, project: Project, slot: TextSlot, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddTextDialog(project: Project, onAdd: (String, String) -> Unit, onDismiss: () -> Unit) {
+private fun AddTextDialog(project: Project, onAdd: (String, String, SlotKind) -> Unit, onDismiss: () -> Unit) {
     val suggestion = ProjectLogic.COUNT_DEFAULTS.getValue(project.cardLanguage)
-    var label by remember { mutableStateOf("Family") }
+    var kind by remember { mutableStateOf(SlotKind.PERSONS) }
+    var label by remember { mutableStateOf("Persons invited") }
     var value by remember { mutableStateOf(suggestion) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add text to the card") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("For other blanks, like the number of persons or \"sahparivar\". It's the same for everyone unless you change it for a guest.")
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Name of this box") }, singleLine = true)
-                OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text("Text") }, singleLine = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("સહપરિવાર", "सपरिवार", "& Family", "2").forEach { s ->
+                    FilterChip(selected = kind == SlotKind.PERSONS, onClick = { kind = SlotKind.PERSONS; label = "Persons invited" }, label = { Text("Persons invited") })
+                    FilterChip(selected = kind == SlotKind.EXTRA, onClick = { kind = SlotKind.EXTRA; label = "Text" }, label = { Text("Other text") })
+                }
+                Text(
+                    if (kind == SlotKind.PERSONS) "Shows how many are invited, from each guest's group: e.g. \"Whole family\" for Family, \"2\" for friends."
+                    else "Any other text, the same for everyone unless you change it for one guest.",
+                )
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Name of this box") }, singleLine = true)
+                OutlinedTextField(
+                    value = value, onValueChange = { value = it },
+                    label = { Text(if (kind == SlotKind.PERSONS) "Text when a guest has no group" else "Text") },
+                    singleLine = true,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("સહપરિવાર", "सपरिवार", "Whole family", "2").forEach { s ->
                         AssistChip(onClick = { value = s }, label = { Text(s) })
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(label.trim(), value.trim()) }, enabled = value.isNotBlank()) { Text("Add") } },
+        confirmButton = { TextButton(onClick = { onAdd(label.trim(), value.trim(), kind) }, enabled = kind == SlotKind.PERSONS || value.isNotBlank()) { Text("Add") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -4,8 +4,6 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.amantran.app.data.ApiException
 import com.amantran.app.data.ProjectStore
 import com.amantran.app.data.ServerApi
@@ -27,8 +25,11 @@ import com.amantran.app.platform.CardLoadException
 import com.amantran.app.platform.CardLoader
 import com.amantran.app.platform.CardPainter
 import com.amantran.app.platform.Phonebook
+import com.amantran.app.platform.NextGuestBubble
 import com.amantran.app.platform.WhatsApp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,8 +69,13 @@ sealed interface ContactsState {
     data class Failed(val message: String) : ContactsState
 }
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
-    private val context get() = getApplication<Application>()
+/**
+ * Holds the project and everything the screens do with it. It lives as long as the app's
+ * process (not just the screen), so the Next-guest bubble keeps working while WhatsApp is open.
+ */
+class AppController(private val app: Application) {
+    private val context: Application get() = app
+    private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = ProjectStore(app)
     val settings = SettingsStore(app)
     private val api = ServerApi(settings)
@@ -254,27 +260,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(slots = p.slots.map { if (it.id == id) transform(it) else it })
     }
 
-    fun addExtraSlot(label: String, defaultValue: String): String {
+    fun addExtraSlot(label: String, defaultValue: String, kind: SlotKind = SlotKind.EXTRA): String {
         val id = "extra-" + System.currentTimeMillis()
         update { p ->
             val name = p.nameSlot ?: TextSlot.defaultName()
             val slot = name.copy(
                 id = id,
-                kind = SlotKind.EXTRA,
-                label = label.ifBlank { "Text" },
+                kind = kind,
+                label = label.ifBlank { if (kind == SlotKind.PERSONS) "Persons invited" else "Text" },
                 y = (name.y + 0.06f).coerceAtMost(0.95f),
                 width = name.width * 0.6f,
                 size = name.size * 0.8f,
                 maxLines = 1,
                 defaultValue = defaultValue,
             )
-            p.copy(slots = p.slots + slot, guests = p.guests.map { it.copy(extras = it.extras + (id to defaultValue)) })
+            p.copy(slots = p.slots + slot)
         }
         return id
     }
 
     fun removeSlot(id: String) = update { p ->
-        p.copy(slots = p.slots.filter { it.id != id || it.kind == SlotKind.NAME }, guests = p.guests.map { it.copy(extras = it.extras - id) })
+        p.copy(slots = p.slots.filter { it.id != id || it.kind == SlotKind.NAME }, guests = p.guests.map { it.copy(cardOverrides = it.cardOverrides - id) })
     }
 
     fun readCardWithAi() {
@@ -456,7 +462,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun texts(project: Project, guest: Guest?, sampleName: String = "Shri Rameshbhai Patel"): Map<String, String> =
-        project.slots.associate { it.id to ProjectLogic.slotText(it, guest, sampleName) }
+        project.slots.associate { it.id to ProjectLogic.slotText(project, it, guest, sampleName) }
 
     /** Draws one guest's card at full size and saves it for WhatsApp. */
     suspend fun prepareCard(guest: Guest): File? {
@@ -499,24 +505,151 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun awaitReturn(guestId: String) {
-        awaitingReturn = guestId
+    // ---------- Sending, with confirmation and the Next-guest bubble ----------
+
+    /** The guest whose WhatsApp chat is open; they only count as sent once the host confirms. */
+    private var awaiting: String? = null
+
+    /** A guest to ask "Did it send?" about, shown when the host comes back to Amantran. */
+    private val _confirm = MutableStateFlow<String?>(null)
+    val confirm: StateFlow<String?> = _confirm.asStateFlow()
+
+    private fun sendable(p: Project, g: Guest) = ProjectLogic.guestIssues(g, p.guests).none { it in ProjectLogic.BLOCKING }
+
+    /** The next guest still to send to, in list order. */
+    fun nextToSend(p: Project = _project.value, skip: String? = null): Guest? =
+        p.guests.firstOrNull { it.id != skip && it.sendStatus == SendStatus.PENDING && sendable(p, it) }
+
+    private fun progress(): Pair<Int, Int> {
+        val p = _project.value
+        return p.guests.count { it.sendStatus == SendStatus.SENT } to p.guests.size
     }
 
-    /** Called when Amantran comes back to the front, e.g. after the host sends in WhatsApp. */
+    /**
+     * Draws the guest's card and opens their WhatsApp chat with it. [launcher] is the screen when
+     * sending from Amantran, or the app itself when the bubble sends from inside WhatsApp.
+     */
+    suspend fun openWhatsApp(launcher: android.content.Context, guest: Guest, direct: Boolean = true): Boolean {
+        val file = prepareCard(guest) ?: return false
+        val p = _project.value
+        val result = WhatsApp.share(launcher, file, ProjectLogic.messageFor(p, guest), if (direct) guest.e164 else null, p.whatsappPackage)
+        if (result is WhatsApp.Result.Failed) {
+            message(result.message)
+            if (NextGuestBubble.isShowing) NextGuestBubble.show(app, NextGuestBubble.State.Error(result.message), bubbleActions)
+            return false
+        }
+        awaiting = guest.id
+        if (NextGuestBubble.canShow(app)) {
+            val (sent, total) = progress()
+            NextGuestBubble.show(app, NextGuestBubble.State.Waiting(guest.name, sent, total), bubbleActions)
+        }
+        return true
+    }
+
+    /** Records the host's answer for the guest whose chat was opened. */
+    fun confirmSent(id: String, sent: Boolean) {
+        if (sent) setSendStatus(id, SendStatus.SENT)
+        if (awaiting == id) awaiting = null
+        if (_confirm.value == id) _confirm.value = null
+    }
+
+    /** Called when Amantran comes back to the front, e.g. after WhatsApp. */
     fun onResumed() {
-        val id = awaitingReturn ?: return
-        awaitingReturn = null
-        val guest = _project.value.guests.firstOrNull { it.id == id } ?: return
-        if (guest.sendStatus == SendStatus.SENT) return
-        val before = guest.sendStatus
-        setSendStatus(id, SendStatus.SENT)
-        message("Marked ${guest.name} as sent", "Undo") { setSendStatus(id, before) }
+        NextGuestBubble.hide(app)
+        awaiting?.let { id ->
+            awaiting = null
+            if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) _confirm.value = id
+        }
+    }
+
+    private fun sendNextFromBubble(after: String?) {
+        val next = nextToSend(skip = after)
+        if (next == null) {
+            val (sent, total) = progress()
+            NextGuestBubble.show(app, NextGuestBubble.State.Done(sent, total), bubbleActions)
+            return
+        }
+        NextGuestBubble.show(app, NextGuestBubble.State.Preparing(next.name), bubbleActions)
+        viewModelScope.launch { openWhatsApp(app, next) }
+    }
+
+    private val bubbleActions: NextGuestBubble.Actions = object : NextGuestBubble.Actions {
+        override fun sent() {
+            val id = awaiting
+            if (id != null) confirmSent(id, sent = true)
+            sendNextFromBubble(id)
+        }
+
+        override fun skip() {
+            val id = awaiting
+            if (id != null) {
+                setSendStatus(id, SendStatus.SKIPPED)
+                awaiting = null
+            }
+            sendNextFromBubble(id)
+        }
+
+        override fun retry() {
+            val guest = _project.value.guests.firstOrNull { it.id == awaiting } ?: return
+            NextGuestBubble.show(app, NextGuestBubble.State.Preparing(guest.name), bubbleActions)
+            viewModelScope.launch { openWhatsApp(app, guest) }
+        }
+
+        override fun openApp() {
+            NextGuestBubble.hide(app)
+            app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
+                it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                app.startActivity(it)
+            }
+        }
     }
 
     fun setSendStatus(id: String, status: SendStatus) = updateGuest(id) {
         it.copy(sendStatus = status, sentAt = if (status == SendStatus.SENT) System.currentTimeMillis() else null)
     }
+
+    // ---------- Edits for one guest (never change the template) ----------
+
+    fun setCardText(guestId: String, slotId: String, text: String?) = updateGuest(guestId) { g ->
+        g.copy(cardOverrides = if (text == null) g.cardOverrides - slotId else g.cardOverrides + (slotId to text))
+    }
+
+    fun setMessageOverride(guestId: String, text: String?) = updateGuest(guestId) { it.copy(messageOverride = text) }
+
+    // ---------- Functions and groups ----------
+
+    fun saveFunction(f: com.amantran.app.model.EventFunction) = update { p ->
+        if (p.functions.any { it.id == f.id }) {
+            p.copy(functions = p.functions.map { if (it.id == f.id) f else it })
+        } else {
+            // A new function: every group is invited unless the host changes it.
+            p.copy(functions = p.functions + f, groups = p.groups.map { it.copy(functionIds = it.functionIds + f.id) })
+        }
+    }
+
+    fun removeFunction(id: String) = update { p ->
+        p.copy(
+            functions = p.functions.filter { it.id != id },
+            groups = p.groups.map { it.copy(functionIds = it.functionIds - id) },
+            guests = p.guests.map { g -> g.functionIds?.let { g.copy(functionIds = it - id) } ?: g },
+        )
+    }
+
+    fun saveGroup(g: com.amantran.app.model.Group) = update { p ->
+        if (p.groups.any { it.id == g.id }) p.copy(groups = p.groups.map { if (it.id == g.id) g else it })
+        else p.copy(groups = p.groups + g)
+    }
+
+    fun removeGroup(id: String) = update { p ->
+        p.copy(groups = p.groups.filter { it.id != id }, guests = p.guests.map { if (it.groupId == id) it.copy(groupId = null) else it })
+    }
+
+    /** Puts guests in a group (or no group). They follow the group's functions and persons again. */
+    fun assignGroup(guestIds: Set<String>, groupId: String?) = update { p ->
+        p.copy(guests = p.guests.map { if (it.id in guestIds) it.copy(groupId = groupId, functionIds = null, persons = null) else it })
+    }
+
+    fun setTagValue(key: String, value: String) = update { p -> p.copy(tagValues = p.tagValues + (key to value)) }
 
     fun sendTestCard(number: String, onReady: (File, String?) -> Unit) {
         settings.ownNumber = number

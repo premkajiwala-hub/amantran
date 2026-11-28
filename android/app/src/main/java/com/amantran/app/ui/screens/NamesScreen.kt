@@ -53,7 +53,7 @@ import com.amantran.app.model.Guest
 import com.amantran.app.model.Lang
 import com.amantran.app.model.NameFlag
 import com.amantran.app.model.Project
-import com.amantran.app.ui.AppViewModel
+import com.amantran.app.ui.AppController
 import com.amantran.app.ui.components.Banner
 import com.amantran.app.ui.components.Pill
 import com.amantran.app.ui.components.Section
@@ -62,7 +62,7 @@ import com.amantran.app.ui.components.Tone
 private fun needsLook(g: Guest, all: List<Guest>) = !g.reviewed || ProjectLogic.guestIssues(g, all).any { it in ProjectLogic.BLOCKING }
 
 @Composable
-fun NamesScreen(vm: AppViewModel, project: Project) {
+fun NamesScreen(vm: AppController, project: Project) {
     val guests = project.guests
     val lookCount = guests.count { needsLook(it, guests) }
     var onlyLook by rememberSaveable { mutableStateOf(lookCount > 0) }
@@ -111,7 +111,7 @@ fun NamesScreen(vm: AppViewModel, project: Project) {
 }
 
 @Composable
-private fun ScriptSection(vm: AppViewModel, project: Project) {
+private fun ScriptSection(vm: AppController, project: Project) {
     Section(title = "Names in Gujarati or Hindi", subtitle = "For cards in Gujarati or Hindi, AI can write every name in that script. Check them after.") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { vm.convertNames(Lang.GU) }) { Text("ગુજરાતી") }

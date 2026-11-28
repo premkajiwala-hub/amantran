@@ -1,5 +1,8 @@
 package com.amantran.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +13,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,8 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,16 +51,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.model.Guest
 import com.amantran.app.model.Project
 import com.amantran.app.model.SendStatus
 import com.amantran.app.model.Step
+import com.amantran.app.platform.NextGuestBubble
 import com.amantran.app.platform.WhatsApp
-import com.amantran.app.ui.AppViewModel
+import com.amantran.app.ui.AppController
 import com.amantran.app.ui.components.Banner
+import com.amantran.app.ui.components.FormattedMessageField
 import com.amantran.app.ui.components.Pill
 import com.amantran.app.ui.components.Section
 import com.amantran.app.ui.components.Tone
@@ -60,30 +79,23 @@ private fun blockingIssue(g: Guest, all: List<Guest>): String? =
     ProjectLogic.guestIssues(g, all).firstOrNull { it in ProjectLogic.BLOCKING }
 
 @Composable
-fun SendScreen(vm: AppViewModel, project: Project) {
+fun SendScreen(vm: AppController, project: Project) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val guests = project.guests
     var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingId by remember { mutableStateOf<String?>(null) }
     val installed = remember { WhatsApp.installedPackages(context) }
+    var bubbleAllowed by remember { mutableStateOf(NextGuestBubble.canShow(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { bubbleAllowed = NextGuestBubble.canShow(context) }
 
     val sendable = guests.filter { blockingIssue(it, guests) == null }
     val sent = guests.count { it.sendStatus == SendStatus.SENT }
     val chosen = guests.firstOrNull { it.id == chosenId && it.sendStatus != SendStatus.SENT }
-    val current = chosen ?: sendable.firstOrNull { it.sendStatus == SendStatus.PENDING }
+    val current = chosen ?: vm.nextToSend(project)
 
     fun open(g: Guest, direct: Boolean) {
-        scope.launch {
-            val file = vm.prepareCard(g) ?: return@launch
-            val text = ProjectLogic.messageFor(project, g)
-            when (val r = WhatsApp.share(context, file, text, if (direct) g.e164 else null, project.whatsappPackage)) {
-                WhatsApp.Result.Opened -> {
-                    vm.awaitReturn(g.id)
-                    chosenId = null
-                }
-                is WhatsApp.Result.Failed -> vm.message(r.message)
-            }
-        }
+        scope.launch { if (vm.openWhatsApp(context, g, direct)) chosenId = null }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -101,6 +113,23 @@ fun SendScreen(vm: AppViewModel, project: Project) {
                     Text("Send with", style = MaterialTheme.typography.labelLarge)
                     FilterChip(selected = project.whatsappPackage == Project.WHATSAPP, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP) } }, label = { Text("WhatsApp") })
                     FilterChip(selected = project.whatsappPackage == Project.WHATSAPP_BUSINESS, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP_BUSINESS) } }, label = { Text("Business") })
+                }
+            }
+        }
+        if (!bubbleAllowed && current != null) {
+            item {
+                Section(
+                    title = "Send faster with the Next guest button",
+                    subtitle = "A small Amantran panel floats over WhatsApp: after you tap Send there, tap \"Sent · next guest\" and the next chat opens. No switching back each time.",
+                ) {
+                    OutlinedButton(onClick = {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                    }) { Text("Allow \"Display over other apps\"") }
+                    Text(
+                        "Find Amantran in the list and switch it on, then come back. Without it, Amantran asks \"Did it send?\" each time you return.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -122,6 +151,14 @@ fun SendScreen(vm: AppViewModel, project: Project) {
             } else {
                 Section(title = "Next: ${current.name}", subtitle = current.phone) {
                     GuestPreview(vm, project, current)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (current.editedForThisGuest) Pill("Edited for this guest", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { editingId = current.id }) {
+                            Icon(Icons.Filled.Edit, null, Modifier.padding(end = 6.dp))
+                            Text("Edit for this guest")
+                        }
+                    }
                     Button(
                         onClick = { open(current, direct = true) },
                         enabled = installed.isNotEmpty(),
@@ -129,10 +166,11 @@ fun SendScreen(vm: AppViewModel, project: Project) {
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Send, null)
                         Spacer(Modifier.width(10.dp))
-                        Text("Open WhatsApp for ${current.name.substringBefore(' ').ifBlank { "this guest" }}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Send Message on WhatsApp")
                     }
                     Text(
-                        "WhatsApp opens their chat with the card and message ready. Tap Send there, then come back: Amantran marks them sent and moves to the next guest.",
+                        if (bubbleAllowed) "WhatsApp opens their chat with the card and message ready. Tap Send there, then tap \"Sent · next guest\" on the Amantran panel."
+                        else "WhatsApp opens their chat with the card and message ready. Tap Send there, then come back and confirm.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -140,7 +178,7 @@ fun SendScreen(vm: AppViewModel, project: Project) {
                         OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.SKIPPED); chosenId = null }, modifier = Modifier.weight(1f)) { Text("Skip") }
                         OutlinedButton(onClick = { vm.setSendStatus(current.id, SendStatus.NOT_ON_WHATSAPP); chosenId = null }, modifier = Modifier.weight(1f)) { Text("Not on WhatsApp") }
                     }
-                    OutlinedButton(onClick = { open(current, direct = false) }, enabled = installed.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { open(current, direct = false) }, enabled = installed.isNotEmpty()) {
                         Text("Chat didn't open? Pick the chat myself")
                     }
                 }
@@ -154,15 +192,94 @@ fun SendScreen(vm: AppViewModel, project: Project) {
                 issue = blockingIssue(g, guests),
                 isCurrent = g.id == current?.id,
                 onPick = { chosenId = g.id },
+                onEdit = { editingId = g.id },
                 onStatus = { vm.setSendStatus(g.id, it) },
                 onFix = { vm.goTo(Step.NAMES) },
             )
         }
     }
+
+    editingId?.let { id ->
+        project.guests.firstOrNull { it.id == id }?.let { g -> GuestEditDialog(vm, project, g, onDismiss = { editingId = null }) }
+            ?: run { editingId = null }
+    }
+}
+
+/** Asked when the host comes back from WhatsApp: only a "Yes" counts the guest as sent. */
+@Composable
+fun ConfirmSentDialog(name: String, onAnswer: (Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text("Did the card reach $name?") },
+        text = { Text("Only tap Yes if you pressed Send in WhatsApp. If you backed out, they stay on the list to send later.") },
+        confirmButton = { Button(onClick = { onAnswer(true) }) { Text("Yes, sent") } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("No, not sent") } },
+    )
+}
+
+/**
+ * Changes one guest's card text and message without touching the template or anyone else.
+ * Leaving a box as the template says keeps it following the template.
+ */
+@Composable
+private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, onDismiss: () -> Unit) {
+    val slotTexts = remember(guest.id) {
+        project.slots.associate { it.id to mutableStateOf(ProjectLogic.slotText(project, it, guest, guest.name)) }
+    }
+    var message by remember(guest.id) { mutableStateOf(TextFieldValue(ProjectLogic.messageFor(project, guest))) }
+
+    fun edited(): Guest = guest.copy(
+        cardOverrides = project.slots.mapNotNull { s ->
+            val text = slotTexts.getValue(s.id).value
+            if (text == ProjectLogic.templateSlotText(project, s, guest)) null else s.id to text
+        }.toMap(),
+        messageOverride = message.text.takeIf { it != ProjectLogic.templateMessageFor(project, guest) },
+    )
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Text("Edit for ${guest.name}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Button(onClick = {
+                        val g = edited()
+                        vm.updateGuest(guest.id) { it.copy(cardOverrides = g.cardOverrides, messageOverride = g.messageOverride) }
+                        onDismiss()
+                    }) { Text("Save") }
+                }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Banner("Changes here are for ${guest.name} only. Your template and other guests stay the same.")
+                    Section(title = "Their card") {
+                        project.slots.forEach { s ->
+                            val state = slotTexts.getValue(s.id)
+                            OutlinedTextField(value = state.value, onValueChange = { state.value = it }, label = { Text(s.label) }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    Section(title = "Their message") {
+                        FormattedMessageField(value = message, onChange = { message = it }, onNothingSelected = { vm.message("Select some words in the message first.") })
+                    }
+                    Section(title = "Preview") { GuestPreview(vm, project, edited()) }
+                    OutlinedButton(onClick = {
+                        project.slots.forEach { s -> slotTexts.getValue(s.id).value = ProjectLogic.templateSlotText(project, s, guest) }
+                        message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest))
+                    }) { Text("Reset to the template") }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun SendRow(g: Guest, issue: String?, isCurrent: Boolean, onPick: () -> Unit, onStatus: (SendStatus) -> Unit, onFix: () -> Unit) {
+private fun SendRow(
+    g: Guest,
+    issue: String?,
+    isCurrent: Boolean,
+    onPick: () -> Unit,
+    onEdit: () -> Unit,
+    onStatus: (SendStatus) -> Unit,
+    onFix: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -185,6 +302,7 @@ private fun SendRow(g: Guest, issue: String?, isCurrent: Boolean, onPick: () -> 
                         isCurrent -> Pill("Next", colors.primary, colors.onPrimary)
                         else -> Pill("Waiting", colors.surfaceContainerHigh, colors.onSurfaceVariant)
                     }
+                    if (g.editedForThisGuest) Pill("Edited", colors.secondaryContainer, colors.onSecondaryContainer)
                     Text(g.phone, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
                 }
             }
@@ -195,6 +313,7 @@ private fun SendRow(g: Guest, issue: String?, isCurrent: Boolean, onPick: () -> 
                         DropdownMenuItem(text = { Text("Fix on the Names step") }, onClick = { menu = false; onFix() })
                     } else {
                         if (g.sendStatus != SendStatus.SENT) DropdownMenuItem(text = { Text("Send now") }, onClick = { menu = false; onPick() })
+                        DropdownMenuItem(text = { Text("Edit card or message for this guest") }, onClick = { menu = false; onEdit() })
                         if (g.sendStatus != SendStatus.SENT) DropdownMenuItem(text = { Text("Mark as sent") }, onClick = { menu = false; onStatus(SendStatus.SENT) })
                         if (g.sendStatus != SendStatus.PENDING) DropdownMenuItem(text = { Text("Mark as not sent") }, onClick = { menu = false; onStatus(SendStatus.PENDING) })
                     }

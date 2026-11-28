@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amantran.app.BuildConfig
 import com.amantran.app.model.Project
 import com.amantran.app.platform.WhatsApp
-import com.amantran.app.ui.AppViewModel
+import com.amantran.app.ui.AppController
 import com.amantran.app.ui.ContactsState
 import com.amantran.app.ui.components.ConfirmDialog
 import com.amantran.app.ui.components.LocalSnackbar
@@ -54,7 +54,7 @@ import com.amantran.app.ui.components.Section
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
     val context = LocalContext.current
     val project by vm.project.collectAsStateWithLifecycle()
     val contacts by vm.contacts.collectAsStateWithLifecycle()

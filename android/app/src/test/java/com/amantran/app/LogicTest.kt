@@ -11,8 +11,10 @@ import com.amantran.app.logic.Names
 import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
+import com.amantran.app.logic.WaFormat
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
+import com.amantran.app.model.Group
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
 import com.amantran.app.model.NameFlag
@@ -119,12 +121,16 @@ class TemplatesTest {
         assertEquals("Dear Raj,\n\nSee you soon.", out)
     }
 
-    @Test fun findsUnknownPlaceholders() {
-        assertEquals(listOf("nmae"), Templates.unknownPlaceholders("Dear {nmae}, {name}"))
+    @Test fun listsTagsAndMakesKeys() {
+        assertEquals(listOf("name", "dress_code"), Templates.tagsIn("Dear {name}, wear {dress_code}. {name}"))
+        assertEquals("dress_code", Templates.keyFor("Dress code!"))
+        assertEquals("Dear Raj, wear Traditional.", Templates.render("Dear {name}, wear {dress_code}.", mapOf("name" to "Raj", "dress_code" to "Traditional")))
     }
 
-    @Test fun defaultsUseKnownPlaceholdersOnly() {
-        Templates.DEFAULTS.values.forEach { assertTrue(Templates.unknownPlaceholders(it).isEmpty()) }
+    @Test fun defaultsUseKnownTagsOnly() {
+        (Templates.DEFAULTS.values + Templates.SIMPLE.values).forEach { t ->
+            assertTrue(Templates.tagsIn(t).all { Templates.placeholder(it) != null })
+        }
     }
 }
 
@@ -161,9 +167,7 @@ class FitTest {
 
 class ProjectLogicTest {
     private val project = ProjectLogic.newProject().copy(
-        coupleNames = "રીટા & પાર્થ",
-        coupleNamesEnglish = "Rita & Parth",
-        hostLine = "Shah family",
+        tagValues = mapOf("couple" to "Rita & Parth", "host" to "Shah family"),
         functions = listOf(
             EventFunction(id = "w", name = "Wedding", date = "2026-12-21", venue = "Shubh Banquet", address = "Surat"),
             EventFunction(id = "m", name = "Mehendi", date = "2026-12-20"),
@@ -174,7 +178,7 @@ class ProjectLogicTest {
         val g = ProjectLogic.makeGuest("Rajesh Kumar Patel College", "98765 43210", true, GuestSource.CONTACTS, project)
         assertEquals("Rajesh Patel", g.name)
         assertEquals("+919876543210", g.e164)
-        assertEquals(setOf("w", "m"), g.functionIds)
+        assertEquals(listOf("w", "m"), ProjectLogic.functionsFor(project, g).map { it.id })
         assertFalse(g.reviewed)
     }
 
@@ -198,10 +202,42 @@ class ProjectLogicTest {
         assertEquals("Wedding", vars["functions"])
         assertEquals("21 December 2026", vars["date"])
         assertEquals("Shubh Banquet, Surat", vars["venue"])
-        val all = ProjectLogic.messageVars(project, g.copy(functionIds = setOf("w", "m")))
+        val all = ProjectLogic.messageVars(project, g.copy(functionIds = null))
         assertEquals("20 December 2026", all["date"])
-        val gu = ProjectLogic.messageVars(project.copy(message = project.message.copy(language = Lang.GU)), g)
-        assertEquals("રીટા & પાર્થ", gu["couple"])
+        assertEquals("Shah family", all["host"])
+    }
+
+    @Test fun groupsDecideFunctionsAndPersons() {
+        val friends = Group(id = "f", name = "Friends", persons = "2", functionIds = setOf("w"))
+        val p = project.copy(groups = listOf(friends))
+        val g = ProjectLogic.makeGuest("Raj Shah", "9876543210", true, GuestSource.MANUAL, p).copy(groupId = "f")
+        assertEquals(listOf("w"), ProjectLogic.functionsFor(p, g).map { it.id })
+        assertEquals("2", ProjectLogic.messageVars(p, g)["persons"])
+        // A choice made for one guest wins over the group.
+        assertEquals(listOf("m"), ProjectLogic.functionsFor(p, g.copy(functionIds = setOf("m"))).map { it.id })
+        assertEquals("Whole family", ProjectLogic.personsFor(p, g.copy(persons = "Whole family")))
+        val slot = TextSlot("p", SlotKind.PERSONS, "Persons", 0.5f, 0.5f, 0.3f, 0.03f, 0, defaultValue = "Family")
+        assertEquals("2", ProjectLogic.slotText(p, slot, g, "x"))
+        assertEquals("Family", ProjectLogic.slotText(p, slot, g.copy(groupId = null), "x"))
+    }
+
+    @Test fun editsForOneGuestLeaveTheTemplateAlone() {
+        val g = ProjectLogic.makeGuest("Raj Shah", "9876543210", true, GuestSource.MANUAL, project)
+        val edited = g.copy(messageOverride = "Hi Raj!", cardOverrides = mapOf("name" to "Rajubhai"))
+        assertEquals("Hi Raj!", ProjectLogic.messageFor(project, edited))
+        assertTrue(ProjectLogic.templateMessageFor(project, edited).startsWith("Dear Raj Shah,"))
+        val name = TextSlot.defaultName()
+        assertEquals("Rajubhai", ProjectLogic.slotText(project, name, edited, "x"))
+        assertEquals("Raj Shah", ProjectLogic.templateSlotText(project, name, edited))
+        assertTrue(edited.editedForThisGuest)
+    }
+
+    @Test fun findsTagsWithoutValues() {
+        val p = ProjectLogic.newProject()
+        val missing = ProjectLogic.tagsMissingValues(p, "Dear {name}, {couple} on {date}. {dress}")
+        assertEquals(listOf("couple", "date", "dress"), missing)
+        val filled = p.copy(tagValues = mapOf("couple" to "R & P", "date" to "21 Dec", "dress" to "Red"))
+        assertTrue(ProjectLogic.tagsMissingValues(filled, "Dear {name}, {couple} on {date}. {dress}").isEmpty())
     }
 }
 
@@ -241,12 +277,31 @@ class StorageTest {
         val p = base.copy(
             card = CardInfo(1500, 2100, "card.jpg", 3),
             namePlaced = true,
-            slots = listOf(TextSlot.defaultName(), TextSlot("extra-1", SlotKind.EXTRA, "Persons", 0.5f, 0.4f, 0.3f, 0.03f, 0xFF000000.toInt(), defaultValue = "Family")),
-            functions = listOf(EventFunction(name = "Wedding", date = null, dateText = "Magshar sud 5")),
-            guests = listOf(g.copy(extras = mapOf("extra-1" to "2"))),
+            slots = listOf(TextSlot.defaultName(), TextSlot("extra-1", SlotKind.PERSONS, "Persons", 0.5f, 0.4f, 0.3f, 0.03f, 0xFF000000.toInt(), defaultValue = "Family")),
+            functions = listOf(EventFunction(id = "w", name = "Wedding", date = null, dateText = "Magshar sud 5")),
+            groups = listOf(Group(id = "g", name = "Friends", persons = "2", functionIds = setOf("w"))),
+            tagValues = mapOf("couple" to "Rita & Parth", "dress_code" to "Red"),
+            guests = listOf(
+                g.copy(groupId = "g", cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*"),
+                g.copy(id = "2", functionIds = setOf("w"), persons = "4"),
+            ),
         )
         val back = ProjectJson.fromJson(ProjectJson.toJson(p))
         assertEquals(p, back)
+    }
+
+    @Test fun upgradesProjectsFromVersion2() {
+        val v2 = """{"version":2,"step":"SEND","coupleNames":"x","coupleNamesEnglish":"Rita & Parth","hostLine":"Shah family",
+            "functions":[{"id":"w","name":"Wedding"}],"slots":[{"id":"e","kind":"EXTRA","defaultValue":"Family"}],
+            "guests":[{"id":"a","name":"Raj","functionIds":["w"],"extras":{"e":"Family"}},{"id":"b","name":"Neha","functionIds":[],"extras":{"e":"2"}}],
+            "message":{"language":"en","body":"Dear {name}"}}"""
+        val p = ProjectJson.fromJson(v2)
+        assertEquals("Rita & Parth", p.tagValues["couple"])
+        assertEquals("Shah family", p.tagValues["host"])
+        assertNull(p.guests[0].functionIds)
+        assertTrue(p.guests[0].cardOverrides.isEmpty())
+        assertEquals(emptySet<String>(), p.guests[1].functionIds)
+        assertEquals(mapOf("e" to "2"), p.guests[1].cardOverrides)
     }
 }
 
@@ -269,6 +324,31 @@ class ReadingTest {
         assertEquals(0.8f, name.width, 0.001f)
         assertEquals(0.08f, name.size, 0.001f)
         assertEquals("સહપરિવાર", out.extraSlots.single().defaultValue)
+        assertEquals(SlotKind.PERSONS, out.extraSlots.single().kind)
         assertEquals(Lang.GU, out.message.language)
+        assertEquals("રીટા & પાર્થ", out.tagValues["couple"])
+    }
+}
+
+class WaFormatTest {
+    @Test fun findsWhatsAppStyles() {
+        val text = "Dear *Raj*, see _you_ ~soon~."
+        val runs = WaFormat.runs(text)
+        assertEquals(listOf(WaFormat.Style.BOLD, WaFormat.Style.ITALIC, WaFormat.Style.STRIKE), runs.map { it.style })
+        assertEquals("Raj", text.substring(runs[0].start, runs[0].end))
+        assertEquals("Dear Raj, see you soon.", WaFormat.plain(text))
+        assertTrue(WaFormat.runs("2*3*4 and a * b *").isEmpty())
+    }
+
+    @Test fun toggleWrapsOnlyTheSelectionWithoutEdgeSpaces() {
+        val e = WaFormat.toggle("Dear Raj Shah,", 4, 9, WaFormat.Style.BOLD)!!
+        assertEquals("Dear *Raj* Shah,", e.text)
+        val back = WaFormat.toggle(e.text, e.selStart, e.selEnd, WaFormat.Style.BOLD)!!
+        assertEquals("Dear Raj Shah,", back.text)
+        assertNull(WaFormat.toggle("Dear", 2, 2, WaFormat.Style.ITALIC))
+    }
+
+    @Test fun eachLineIsMarkedOnItsOwn() {
+        assertEquals("_one_\n_two_", WaFormat.toggle("one\ntwo", 0, 7, WaFormat.Style.ITALIC)!!.text)
     }
 }

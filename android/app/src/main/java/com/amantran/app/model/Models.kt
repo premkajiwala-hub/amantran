@@ -44,7 +44,11 @@ enum class NameFlag(val label: String) {
 
 enum class GuestSource { CONTACTS, MANUAL, FILE }
 
-enum class SlotKind { NAME, EXTRA }
+/**
+ * NAME = the guest's name; PERSONS = how many are invited, from the guest's group (e.g. "Whole
+ * family", "2"); EXTRA = any other text, the same for everyone unless changed for one guest.
+ */
+enum class SlotKind { NAME, EXTRA, PERSONS }
 
 enum class TextAlign { LEFT, CENTER, RIGHT }
 
@@ -52,7 +56,7 @@ enum class Step(val title: String, val short: String) {
     CARD("Your card", "Card"),
     GUESTS("Guests", "Guests"),
     NAMES("Check names", "Names"),
-    FUNCTIONS("Functions", "Functions"),
+    FUNCTIONS("Functions & groups", "Functions"),
     MESSAGE("Message", "Message"),
     SEND("Send", "Send");
 
@@ -80,7 +84,7 @@ data class TextSlot(
     /** Font key per script, so an English name and a Gujarati name can each use a fitting font. */
     val fonts: Map<Lang, String> = DEFAULT_FONTS,
     val maxLines: Int = 2,
-    /** What an "extra" slot says unless changed for a guest, e.g. "& Family". */
+    /** What the slot says unless the guest's group or the guest says otherwise, e.g. "& Family". */
     val defaultValue: String = "",
 ) {
     companion object {
@@ -140,11 +144,29 @@ data class Guest(
     val onWhatsApp: Boolean?,
     val flags: List<NameFlag> = emptyList(),
     val reviewed: Boolean = false,
-    val functionIds: Set<String> = emptySet(),
-    /** Values for the card's extra slots, by slot id. */
-    val extras: Map<String, String> = emptyMap(),
+    /** The guest's group, which decides their functions and how many are invited. */
+    val groupId: String? = null,
+    /** Functions chosen for this guest alone; null follows their group (or all functions). */
+    val functionIds: Set<String>? = null,
+    /** "How many are invited" for this guest alone; null follows their group. */
+    val persons: String? = null,
+    /** Text changed on this guest's card only, by slot id. Never changes the template. */
+    val cardOverrides: Map<String, String> = emptyMap(),
+    /** This guest's message, edited for them alone; null uses the message template. */
+    val messageOverride: String? = null,
     val sendStatus: SendStatus = SendStatus.PENDING,
     val sentAt: Long? = null,
+) {
+    val editedForThisGuest: Boolean get() = cardOverrides.isNotEmpty() || messageOverride != null
+}
+
+/** Guests invited the same way: to the same functions, with the same number of people. */
+data class Group(
+    val id: String = newId(),
+    val name: String,
+    /** How many are invited, as it should read on the card or in the message: "Whole family", "2". */
+    val persons: String = "",
+    val functionIds: Set<String> = emptySet(),
 )
 
 data class MessageSettings(
@@ -159,17 +181,20 @@ data class Project(
     /** True once the host has placed the name on the card (or accepted where the AI put it). */
     val namePlaced: Boolean = false,
     val slots: List<TextSlot> = emptyList(),
-    val coupleNames: String = "",
-    val coupleNamesEnglish: String = "",
-    val hostLine: String = "",
     val cardLanguage: Lang = Lang.EN,
     val functions: List<EventFunction> = emptyList(),
+    val groups: List<Group> = emptyList(),
     val guests: List<Guest> = emptyList(),
+    /** Values the host gave for the message's {tags}, e.g. "couple" -> "Rita & Parth". */
+    val tagValues: Map<String, String> = emptyMap(),
     val message: MessageSettings,
     val whatsappPackage: String = WHATSAPP,
 ) {
     val nameSlot: TextSlot? get() = slots.firstOrNull { it.kind == SlotKind.NAME }
-    val extraSlots: List<TextSlot> get() = slots.filter { it.kind == SlotKind.EXTRA }
+    /** Slots other than the name: per-guest text and "persons invited". */
+    val extraSlots: List<TextSlot> get() = slots.filter { it.kind != SlotKind.NAME }
+
+    fun group(id: String?): Group? = id?.let { g -> groups.firstOrNull { it.id == g } }
 
     companion object {
         const val WHATSAPP = "com.whatsapp"

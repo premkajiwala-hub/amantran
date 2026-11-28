@@ -163,8 +163,9 @@ class ServerApi(private val settings: SettingsStore) {
                     extraIndex++
                     slots += TextSlot(
                         id = "extra-$extraIndex",
-                        kind = SlotKind.EXTRA,
-                        label = b.label.ifBlank { "Guest detail" },
+                        // A "number of persons" blank follows each guest's group.
+                        kind = if (b.kind == "guest_count") SlotKind.PERSONS else SlotKind.EXTRA,
+                        label = if (b.kind == "guest_count") "Persons invited" else b.label.ifBlank { "Guest detail" },
                         x = cx, y = cy, width = w, size = size, color = color,
                         maxLines = 1,
                         defaultValue = if (b.kind == "guest_count") ProjectLogic.COUNT_DEFAULTS.getValue(lang) else "",
@@ -172,19 +173,21 @@ class ServerApi(private val settings: SettingsStore) {
                 }
             }
             if (slots.none { it.kind == SlotKind.NAME }) slots.add(0, project.nameSlot ?: TextSlot.defaultName())
-            val ids = reading.functions.map { it.id }.toSet()
+            val msgLang = if (project.message.edited) project.message.language else lang
+            val couple = if (msgLang == Lang.EN) reading.coupleNamesEnglish.ifBlank { reading.coupleNames }
+            else reading.coupleNames.ifBlank { reading.coupleNamesEnglish }
+            val values = project.tagValues.toMutableMap()
+            if (couple.isNotBlank()) values["couple"] = couple
+            if (reading.hostLine.isNotBlank()) values["host"] = reading.hostLine
             return project.copy(
                 slots = slots,
                 namePlaced = false,
                 cardLanguage = lang,
-                coupleNames = reading.coupleNames,
-                coupleNamesEnglish = reading.coupleNamesEnglish,
-                hostLine = reading.hostLine,
+                tagValues = values,
                 functions = reading.functions,
-                // Everyone already in the list is invited to every function found.
-                guests = project.guests.map { g ->
-                    g.copy(functionIds = ids, extras = slots.filter { it.kind == SlotKind.EXTRA }.associate { it.id to (g.extras[it.id] ?: it.defaultValue) })
-                },
+                // New functions: everyone follows their group again; old per-guest choices no longer apply.
+                guests = project.guests.map { it.copy(functionIds = null) },
+                groups = project.groups.map { it.copy(functionIds = reading.functions.map { f -> f.id }.toSet()) },
                 message = if (project.message.edited) project.message else project.message.copy(language = lang, body = Templates.DEFAULTS.getValue(lang)),
             )
         }

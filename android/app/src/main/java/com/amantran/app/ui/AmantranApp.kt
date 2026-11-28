@@ -56,9 +56,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import com.amantran.app.AmantranApplication
 import com.amantran.app.logic.ProjectLogic
-import com.amantran.app.logic.Templates
+import com.amantran.app.ui.screens.ConfirmSentDialog
 import com.amantran.app.model.Project
 import com.amantran.app.model.Step
 import com.amantran.app.ui.components.BusyDialog
@@ -75,7 +76,7 @@ import com.amantran.app.ui.screens.SendScreen
 import com.amantran.app.ui.screens.SettingsScreen
 
 @Composable
-fun AmantranApp(vm: AppViewModel = viewModel()) {
+fun AmantranApp(vm: AppController = (LocalContext.current.applicationContext as AmantranApplication).controller) {
     val project by vm.project.collectAsStateWithLifecycle()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val overlay by vm.overlay.collectAsStateWithLifecycle()
@@ -119,6 +120,10 @@ fun AmantranApp(vm: AppViewModel = viewModel()) {
     BackHandler(enabled = overlay == null && project.step.previous != null) { vm.goTo(project.step.previous!!) }
 
     pdfChoice?.let { PdfPageDialog(it, onPick = vm::choosePdfPage) }
+    val confirmId by vm.confirm.collectAsStateWithLifecycle()
+    confirmId?.let { id ->
+        project.guests.firstOrNull { it.id == id }?.let { g -> ConfirmSentDialog(g.name, onAnswer = { sent -> vm.confirmSent(id, sent) }) }
+    }
     busy?.let { BusyDialog(it) }
 }
 
@@ -133,7 +138,8 @@ fun blocker(project: Project, step: Step): String? = when (step) {
     Step.NAMES, Step.FUNCTIONS -> null
     Step.MESSAGE -> when {
         project.message.body.isBlank() -> "Write a message"
-        Templates.unknownPlaceholders(project.message.body).isNotEmpty() -> "Fix the {words} the app doesn't know"
+        ProjectLogic.tagsMissingValues(project).isNotEmpty() ->
+            "Give a value to " + ProjectLogic.tagsMissingValues(project).joinToString { "{$it}" }
         else -> null
     }
     Step.SEND -> null
@@ -145,7 +151,7 @@ fun reachable(project: Project, step: Step): Boolean =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StepsScaffold(vm: AppViewModel, project: Project) {
+private fun StepsScaffold(vm: AppController, project: Project) {
     val step = project.step
     val block = blocker(project, step)
     val needsLook = if (step == Step.NAMES) project.guests.count { g -> ProjectLogic.guestIssues(g, project.guests).any { it in ProjectLogic.BLOCKING } } else 0

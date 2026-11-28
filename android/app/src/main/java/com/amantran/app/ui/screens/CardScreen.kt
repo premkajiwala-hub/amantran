@@ -73,7 +73,7 @@ import com.amantran.app.model.EventFunction
 import com.amantran.app.model.Lang
 import com.amantran.app.model.MessageSettings
 import com.amantran.app.model.Project
-import com.amantran.app.ui.AppViewModel
+import com.amantran.app.ui.AppController
 import com.amantran.app.ui.Overlay
 import com.amantran.app.ui.PdfChoice
 import com.amantran.app.ui.components.Banner
@@ -85,15 +85,12 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 @Composable
-fun CardScreen(vm: AppViewModel, project: Project) {
+fun CardScreen(vm: AppController, project: Project) {
     val preview by vm.preview.collectAsStateWithLifecycle()
-    val edits by vm.edits.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.pickCard(uri)
     }
     val choose = { picker.launch(arrayOf("image/*", "application/pdf")) }
-    var editing by remember { mutableStateOf<EventFunction?>(null) }
-    var deleting by remember { mutableStateOf<EventFunction?>(null) }
     val card = project.card
     val bmp = preview
 
@@ -147,131 +144,15 @@ fun CardScreen(vm: AppViewModel, project: Project) {
                 }
             }
 
-            key(edits) { DetailsSection(vm, project) }
-
-            Section(
-                title = "Functions",
-                subtitle = "Optional. Used in the message, and to choose who's invited to what.",
-                trailing = {
-                    IconButton(onClick = { editing = EventFunction(name = "") }) { Icon(Icons.Filled.Add, contentDescription = "Add function") }
-                },
-            ) {
-                if (project.functions.isEmpty()) {
-                    Text("No functions yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                project.functions.forEachIndexed { i, f ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.fillMaxWidth().clickable { editing = f }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(f.name.ifBlank { "(no name)" }, fontWeight = FontWeight.Medium)
-                            val whenText = ProjectLogic.functionWhen(f)
-                            val where = listOf(f.venue, f.address).filter { it.isNotBlank() }.joinToString(", ")
-                            listOf(whenText, where).filter { it.isNotBlank() }.forEach {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        IconButton(onClick = { deleting = f }) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${f.name}") }
-                    }
-                }
-                OutlinedButton(onClick = { editing = EventFunction(name = "") }) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add function")
-                }
-            }
-            if (!vm.settings.serverConfigured) {
-                Text(
-                    "Optional: AI can read the couple, functions and dates from your card for you. Set it up in Settings. Without it, type them here.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                "Next, add your guests. Functions, dates and groups are on the Functions & groups step; the couple's names and other details go in the message.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Spacer(Modifier.height(8.dp))
     }
 
-    editing?.let { f ->
-        FunctionDialog(
-            initial = f,
-            onSave = { saved ->
-                vm.update { p ->
-                    if (p.functions.any { it.id == saved.id }) {
-                        p.copy(functions = p.functions.map { if (it.id == saved.id) saved else it })
-                    } else {
-                        // A new function: everyone is invited unless the host changes it.
-                        p.copy(functions = p.functions + saved, guests = p.guests.map { it.copy(functionIds = it.functionIds + saved.id) })
-                    }
-                }
-                editing = null
-            },
-            onDismiss = { editing = null },
-        )
-    }
-    deleting?.let { f ->
-        ConfirmDialog(
-            title = "Delete ${f.name.ifBlank { "this function" }}?",
-            text = "It will be taken off the list and out of every guest's message.",
-            confirmLabel = "Delete",
-            onConfirm = {
-                vm.update { p -> p.copy(functions = p.functions.filter { it.id != f.id }, guests = p.guests.map { it.copy(functionIds = it.functionIds - f.id) }) }
-            },
-            onDismiss = { deleting = null },
-        )
-    }
-}
-
-@Composable
-private fun DetailsSection(vm: AppViewModel, project: Project) {
-    var couple by remember { mutableStateOf(project.coupleNames) }
-    var coupleEn by remember { mutableStateOf(project.coupleNamesEnglish) }
-    var host by remember { mutableStateOf(project.hostLine) }
-    Section(title = "Card details", subtitle = "Used in the WhatsApp message. Leave any of these empty if you like.") {
-        OutlinedTextField(
-            value = couple,
-            onValueChange = { couple = it; vm.update { p -> p.copy(coupleNames = it) } },
-            label = { Text("Couple's names, as on the card") },
-            placeholder = { Text("રીટા & પાર્થ") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        )
-        OutlinedTextField(
-            value = coupleEn,
-            onValueChange = { coupleEn = it; vm.update { p -> p.copy(coupleNamesEnglish = it) } },
-            label = { Text("Couple's names in English") },
-            placeholder = { Text("Rita & Parth") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        )
-        OutlinedTextField(
-            value = host,
-            onValueChange = { host = it; vm.update { p -> p.copy(hostLine = it) } },
-            label = { Text("Invited by") },
-            placeholder = { Text("Shah family") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        )
-        Text("Card language", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Lang.entries.forEach { lang ->
-                FilterChip(
-                    selected = project.cardLanguage == lang,
-                    onClick = {
-                        vm.update { p ->
-                            p.copy(
-                                cardLanguage = lang,
-                                // The ready-made message follows the card's language until the host edits it.
-                                message = if (p.message.edited) p.message else MessageSettings(lang, Templates.DEFAULTS.getValue(lang)),
-                            )
-                        }
-                    },
-                    label = { Text(lang.native) },
-                )
-            }
-        }
-    }
 }
 
 private val PRESETS = listOf(

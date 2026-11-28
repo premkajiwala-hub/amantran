@@ -74,7 +74,7 @@ import com.amantran.app.model.Guest
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.NumberStatus
 import com.amantran.app.model.Project
-import com.amantran.app.ui.AppViewModel
+import com.amantran.app.ui.AppController
 import com.amantran.app.ui.ContactsState
 import com.amantran.app.ui.Overlay
 import com.amantran.app.ui.components.Banner
@@ -83,7 +83,7 @@ import com.amantran.app.ui.components.Pill
 import com.amantran.app.ui.components.Section
 
 @Composable
-fun GuestsScreen(vm: AppViewModel, project: Project) {
+fun GuestsScreen(vm: AppController, project: Project) {
     var typing by remember { mutableStateOf(false) }
     var pasting by remember { mutableStateOf(false) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -230,7 +230,7 @@ private fun PasteDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContactPickerScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun ContactPickerScreen(vm: AppController, onBack: () -> Unit) {
     val context = LocalContext.current
     val project by vm.project.collectAsStateWithLifecycle()
     val state by vm.contacts.collectAsStateWithLifecycle()

@@ -34,8 +34,6 @@ object ProjectLogic {
             flags = flags,
             // Clean names are fine as they are; odd names and people not on WhatsApp get a look first.
             reviewed = flags.isEmpty() && onWhatsApp != false,
-            functionIds = project.functions.map { it.id }.toSet(),
-            extras = project.extraSlots.associate { it.id to it.defaultValue },
         )
     }
 
@@ -98,38 +96,84 @@ object ProjectLogic {
     /** Earliest first; functions without a full date go last, in card order. */
     private fun byDate(list: List<EventFunction>) = list.sortedBy { it.date ?: "9999" }
 
+    /** The functions a guest is invited to: chosen for them, else their group's, else all. */
+    fun functionsFor(project: Project, guest: Guest): List<EventFunction> {
+        val ids = guest.functionIds ?: project.group(guest.groupId)?.functionIds ?: return project.functions
+        return project.functions.filter { it.id in ids }
+    }
+
+    /** How many are invited, e.g. "Whole family" or "2": set for the guest, else their group's. */
+    fun personsFor(project: Project, guest: Guest): String? =
+        guest.persons ?: project.group(guest.groupId)?.persons?.takeIf { it.isNotBlank() }
+
     fun messageVars(project: Project, guest: Guest): Map<String, String> {
         val lang = project.message.language
-        val invited = project.functions.filter { it.id in guest.functionIds }
-        val first = byDate(invited).firstOrNull() ?: byDate(project.functions).firstOrNull()
-        val couple = if (lang == Lang.EN) {
-            project.coupleNamesEnglish.ifBlank { project.coupleNames }
-        } else {
-            project.coupleNames.ifBlank { project.coupleNamesEnglish }
-        }
+        val invited = functionsFor(project, guest)
+        val first = byDate(invited).firstOrNull()
         val date = when {
             first == null -> ""
             first.date != null -> formatDate(first.date, lang)
             else -> first.dateText
         }
-        return mapOf(
+        val venue = first?.let { listOf(it.venue, it.address).filter { s -> s.isNotBlank() }.joinToString(", ") }.orEmpty()
+        val values = project.tagValues
+        return values + mapOf(
             "name" to guest.name,
-            "couple" to couple,
             "functions" to invited.joinToString(", ") { it.name },
-            "date" to date,
-            "venue" to (first?.let { listOf(it.venue, it.address).filter { s -> s.isNotBlank() }.joinToString(", ") } ?: ""),
-            "host" to project.hostLine,
+            // From the guest's first function; the typed value is for lists without functions.
+            "date" to date.ifBlank { values["date"].orEmpty() },
+            "venue" to venue.ifBlank { values["venue"].orEmpty() },
+            "persons" to (personsFor(project, guest) ?: values["persons"].orEmpty()),
         )
     }
 
+    /** The guest's message: edited for them alone, or the template filled in for them. */
     fun messageFor(project: Project, guest: Guest): String =
+        guest.messageOverride ?: templateMessageFor(project, guest)
+
+    fun templateMessageFor(project: Project, guest: Guest): String =
         Templates.render(project.message.body, messageVars(project, guest))
 
-    /** The text written in each of the card's slots for one guest. */
-    fun slotText(slot: TextSlot, guest: Guest?, sampleName: String): String = when (slot.kind) {
-        SlotKind.NAME -> guest?.name ?: sampleName
-        SlotKind.EXTRA -> guest?.extras?.get(slot.id) ?: slot.defaultValue
-    }
+    /** A preview guest for before any guests are added. */
+    fun sampleGuest(project: Project): Guest = Guest(
+        id = "sample",
+        source = GuestSource.MANUAL,
+        contactName = "",
+        name = Templates.SAMPLE_NAME.getValue(project.message.language),
+        phone = "",
+        e164 = null,
+        numberStatus = com.amantran.app.model.NumberStatus.INVALID,
+        onWhatsApp = null,
+    )
+
+    /**
+     * Tags in the message that would come out empty for everyone, so the host can fill them in.
+     * Auto tags like {functions} are only listed when there's nothing to fill them from.
+     */
+    fun tagsMissingValues(project: Project, template: String = project.message.body): List<String> =
+        Templates.tagsIn(template).filter { key ->
+            val typed = project.tagValues[key].orEmpty().isNotBlank()
+            when (key) {
+                "name" -> false
+                "functions" -> project.functions.isEmpty()
+                "date" -> !typed && project.functions.none { it.date != null || it.dateText.isNotBlank() }
+                "venue" -> !typed && project.functions.none { it.venue.isNotBlank() || it.address.isNotBlank() }
+                "persons" -> !typed && project.groups.none { it.persons.isNotBlank() } && project.guests.none { it.persons != null }
+                else -> !typed
+            }
+        }
+
+    /** The text written in one of the card's slots for one guest (or the sample, for previews). */
+    fun slotText(project: Project, slot: TextSlot, guest: Guest?, sampleName: String): String =
+        guest?.cardOverrides?.get(slot.id) ?: when (slot.kind) {
+            SlotKind.NAME -> guest?.name ?: sampleName
+            SlotKind.PERSONS -> guest?.let { personsFor(project, it) } ?: slot.defaultValue
+            SlotKind.EXTRA -> slot.defaultValue
+        }
+
+    /** The card's text for one guest from the template alone, ignoring edits made for them. */
+    fun templateSlotText(project: Project, slot: TextSlot, guest: Guest): String =
+        slotText(project, slot, guest.copy(cardOverrides = emptyMap()), guest.name)
 
     /** The longest name in the list, so the host can check that long names still fit. */
     fun longestName(project: Project): String? = project.guests.maxByOrNull { it.name.length }?.name
