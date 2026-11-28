@@ -139,7 +139,7 @@ object ProjectLogic {
             "name" to nameIn(guest, lang),
             "functions" to invited.joinToString(", ") { it.name },
             // From the guest's first function; the typed value is for lists without functions.
-            "date" to date.ifBlank { values["date"].orEmpty() },
+            "date" to date.ifBlank { values["date"].orEmpty().let { v -> cleanDate(v)?.let { formatDate(it, lang) } ?: v } },
             "venue" to venue.ifBlank { values["venue"].orEmpty() },
             "persons" to (personsFor(project, guest) ?: values["persons"].orEmpty()),
         )

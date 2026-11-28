@@ -418,4 +418,30 @@ class MessageLanguageTest {
         assertEquals("Dad", Translit.toScript("Dad", Lang.EN))
         assertEquals("ભાઈ", Translit.toScript("ભાઈ", Lang.GU))
     }
+
+    @Test
+    fun namesInsideAMessageAreKeptFromTheTranslator() {
+        val p = MessageTranslate.protectNames("We invite you to the wedding of Rita & Parth on Sunday.", setOf("dad"))
+        assertEquals("We invite you to the wedding of 7301 on Sunday.", p.text)
+        assertEquals(listOf("Rita & Parth"), p.names)
+        // The translator moved the number and wrote it in Hindi digits; the name still comes back.
+        assertEquals("रीटा & पार्थ के विवाह में", MessageTranslate.restoreNames("७३०१ के विवाह में", p.names, Lang.HI))
+        assertNull(MessageTranslate.restoreNames("विवाह में", p.names, Lang.HI))
+        // A guest called Dad at the start of a sentence is still a name.
+        assertEquals(listOf("Dad"), MessageTranslate.protectNames("Dad, please come.", setOf("dad")).names)
+        assertTrue(MessageTranslate.protectNames("Please come.", setOf("dad")).names.isEmpty())
+        assertTrue(MessageTranslate.looksLikeNames("Rita & Parth"))
+        assertTrue(MessageTranslate.looksLikeNames("Shubh Banquet, Surat"))
+        assertFalse(MessageTranslate.looksLikeNames("Traditional"))
+        assertFalse(MessageTranslate.looksLikeNames("wear something traditional"))
+    }
+
+    @Test
+    fun aPickedDateIsWrittenInTheMessageLanguage() {
+        val p = ProjectLogic.newProject().copy(tagValues = mapOf("date" to "2026-12-21"))
+        val g = ProjectLogic.sampleGuest(p)
+        assertEquals("21 December 2026", ProjectLogic.messageVars(p, g)["date"])
+        val gu = p.copy(message = p.message.copy(language = Lang.GU))
+        assertTrue(ProjectLogic.messageVars(gu, g)["date"]!!.contains("ડિસેમ્બર"))
+    }
 }

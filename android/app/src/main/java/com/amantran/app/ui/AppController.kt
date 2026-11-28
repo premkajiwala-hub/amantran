@@ -16,6 +16,7 @@ import com.amantran.app.logic.Templates
 import com.amantran.app.logic.ImportRow
 import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
+import com.amantran.app.logic.Translit
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.Guest
 import com.amantran.app.model.GuestSource
@@ -474,7 +475,8 @@ class AppController(private val app: Application) {
         val p0 = _project.value
         val body = p0.message.body
         val from = MessageTranslate.scriptOf(body.replace(Templates.TOKEN, ""))
-        if (from == target) {
+        val values = p0.tagValues.filter { (k, v) -> v.isNotBlank() && !(k == "date" && ProjectLogic.cleanDate(v) != null) && MessageTranslate.scriptOf(v) != target }
+        if (from == target && values.isEmpty()) {
             update { it.copy(message = it.message.copy(language = target)) }
             bumpEdits()
             return
@@ -482,12 +484,12 @@ class AppController(private val app: Application) {
         viewModelScope.launch {
             _busy.value = t("Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB).", "आपके संदेश का ${target.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "તમારા સંદેશનો ${target.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
             try {
-                val pieces = MessageTranslate.pieces(body)
-                val words = pieces.filter { it.translate }.map { it.text }
-                val values = p0.tagValues.filterValues { it.isNotBlank() && MessageTranslate.scriptOf(it) == from }
-                val out = OnDeviceTranslator.translate(words + values.values.toList(), from, target)
-                val newBody = MessageTranslate.join(pieces, out.take(words.size))
-                val newValues = values.keys.zip(out.drop(words.size)).toMap()
+                val known = knownNames(p0)
+                val newBody = if (from == target) body else translateBody(body, from, target, known)
+                val newValues = values.mapValues { (_, v) ->
+                    if (target != Lang.EN && MessageTranslate.looksLikeNames(v)) Translit.toScript(v, target)
+                    else translateTexts(listOf(v), MessageTranslate.scriptOf(v), target, known).single()
+                }
                 update { p -> p.copy(message = p.message.copy(language = target, body = newBody, edited = true), tagValues = p.tagValues + newValues) }
                 bumpEdits()
                 message(t("Message translated to ${target.native}. Please read it once and fix any words.", "संदेश का ${target.native} में अनुवाद हुआ। एक बार पढ़कर कोई शब्द ठीक कर लें।", "સંદેશનો ${target.native} માં અનુવાદ થયો. એક વાર વાંચીને કોઈ શબ્દ સુધારી લો."), t("Undo", "वापस लें", "પાછું લો")) {
@@ -500,6 +502,35 @@ class AppController(private val app: Application) {
                 _busy.value = null
             }
         }
+    }
+
+    /** Every word of the guests' names, so a guest called "Dad" isn't translated as a word. */
+    private fun knownNames(p: Project): Set<String> =
+        p.guests.flatMap { it.name.split(Regex("[^A-Za-z]+")) }.map { it.lowercase() }
+            .filter { it.length > 1 && it !in MessageTranslate.NOT_NAMES }.toSet()
+
+    /** Translates a message, keeping {tags}, line breaks and emoji, with names spelled not translated. */
+    private suspend fun translateBody(body: String, from: Lang, to: Lang, known: Set<String>): String {
+        val pieces = MessageTranslate.pieces(body)
+        val words = pieces.filter { it.translate }.map { it.text }
+        return MessageTranslate.join(pieces, translateTexts(words, from, to, known))
+    }
+
+    /**
+     * Translates texts with their names kept out of the translator and spelled in [to]'s letters.
+     * If the translator loses a name, that text is translated again without the protection.
+     */
+    private suspend fun translateTexts(texts: List<String>, from: Lang, to: Lang, known: Set<String>): List<String> {
+        if (from == to || texts.isEmpty()) return texts
+        val prot = texts.map { if (to != Lang.EN) MessageTranslate.protectNames(it, known) else MessageTranslate.Protected(it, emptyList()) }
+        val out = OnDeviceTranslator.translate(prot.map { it.text }, from, to)
+        val result = out.indices.map { i -> MessageTranslate.restoreNames(out[i], prot[i].names, to) }.toMutableList()
+        val lost = result.indices.filter { result[it] == null }
+        if (lost.isNotEmpty()) {
+            val again = OnDeviceTranslator.translate(lost.map { texts[it] }, from, to)
+            lost.forEachIndexed { j, i -> result[i] = again[j] }
+        }
+        return result.map { it!! }
     }
 
     // ---------- Sending ----------
