@@ -469,7 +469,7 @@ class AppController(private val app: Application) {
     }
 
     fun texts(project: Project, guest: Guest?, sampleName: String = SAMPLE_NAME): Map<String, String> =
-        project.slots.associate { it.id to ProjectLogic.slotText(project, it, guest, sampleName) }
+        ProjectLogic.slotsFor(project, guest).associate { it.id to ProjectLogic.slotText(project, it, guest, sampleName) }
 
     /** Draws one guest's card at full size and saves it for WhatsApp. */
     suspend fun prepareCard(guest: Guest): File? {

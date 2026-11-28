@@ -239,6 +239,14 @@ class ProjectLogicTest {
         assertEquals(0.6f, ProjectLogic.slotsFor(withName, moved).single().y, 0.0001f)
         assertEquals(name.y, ProjectLogic.slotsFor(withName, g).single().y, 0.0001f)
         assertEquals(name.y, withName.slots.single().y, 0.0001f)
+
+        // Text added to one guest's card is drawn on theirs only.
+        val own = TextSlot("own-1", SlotKind.EXTRA, "Text 1", 0.5f, 0.7f, 0.6f, 0.03f, 0, defaultValue = "With love")
+        val withText = g.copy(extraSlots = listOf(own))
+        assertTrue(withText.editedForThisGuest)
+        assertEquals(listOf("name", "own-1"), ProjectLogic.slotsFor(withName, withText).map { it.id })
+        assertEquals("With love", ProjectLogic.slotText(withName, own, withText, "x"))
+        assertEquals(listOf("name"), ProjectLogic.slotsFor(withName, g).map { it.id })
     }
 
     @Test fun findsTagsWithoutValues() {
@@ -291,7 +299,8 @@ class StorageTest {
             groups = listOf(Group(id = "g", name = "Friends", persons = "2", functionIds = setOf("w"))),
             tagValues = mapOf("couple" to "Rita & Parth", "dress_code" to "Red"),
             guests = listOf(
-                g.copy(groupId = "g", cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*", slotTweaks = mapOf("name" to SlotTweak(0.4f, 0.6f, 0.5f, 0.03f))),
+                g.copy(groupId = "g", cardOverrides = mapOf("extra-1" to "3"), messageOverride = "*Hi*", slotTweaks = mapOf("name" to SlotTweak(0.4f, 0.6f, 0.5f, 0.03f)),
+                    extraSlots = listOf(TextSlot("own-1", SlotKind.EXTRA, "Text 1", 0.5f, 0.7f, 0.6f, 0.03f, 0, defaultValue = "With love"))),
                 g.copy(id = "2", functionIds = setOf("w"), persons = "4"),
             ),
         )

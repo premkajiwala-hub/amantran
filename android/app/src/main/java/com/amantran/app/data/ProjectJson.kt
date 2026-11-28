@@ -96,6 +96,7 @@ object ProjectJson {
         put("functionIds", g.functionIds?.let { JSONArray(it.toList()) } ?: JSONObject.NULL)
         put("persons", g.persons ?: JSONObject.NULL)
         put("cardOverrides", JSONObject(g.cardOverrides as Map<*, *>))
+        put("extraSlots", JSONArray().apply { g.extraSlots.forEach { put(slotJson(it)) } })
         put("slotTweaks", JSONObject().apply {
             g.slotTweaks.forEach { (id, t) ->
                 put(id, JSONObject().put("x", t.x.toDouble()).put("y", t.y.toDouble()).put("width", t.width.toDouble()).put("size", t.size.toDouble()))
@@ -207,6 +208,7 @@ object ProjectJson {
             functionIds = if (!o.has("functionIds") || o.isNull("functionIds")) null else o.optJSONArray("functionIds")?.strings()?.toSet(),
             persons = o.strOrNull("persons"),
             cardOverrides = oldExtras + o.stringMap("cardOverrides"),
+            extraSlots = o.optJSONArray("extraSlots")?.objects()?.map(::slotFrom) ?: emptyList(),
             slotTweaks = o.optJSONObject("slotTweaks")?.let { t ->
                 t.keys().asSequence().mapNotNull { id ->
                     t.optJSONObject(id)?.let { v -> id to SlotTweak(v.float("x", 0.5f), v.float("y", 0.5f), v.float("width", 0.5f), v.float("size", 0.04f)) }

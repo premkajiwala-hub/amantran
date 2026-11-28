@@ -154,12 +154,14 @@ data class Guest(
     val cardOverrides: Map<String, String> = emptyMap(),
     /** Text boxes moved or resized on this guest's card only, by slot id. */
     val slotTweaks: Map<String, SlotTweak> = emptyMap(),
+    /** Extra text boxes added to this guest's card only, e.g. a short personal line. */
+    val extraSlots: List<TextSlot> = emptyList(),
     /** This guest's message, edited for them alone; null uses the message template. */
     val messageOverride: String? = null,
     val sendStatus: SendStatus = SendStatus.PENDING,
     val sentAt: Long? = null,
 ) {
-    val editedForThisGuest: Boolean get() = cardOverrides.isNotEmpty() || slotTweaks.isNotEmpty() || messageOverride != null
+    val editedForThisGuest: Boolean get() = cardOverrides.isNotEmpty() || slotTweaks.isNotEmpty() || extraSlots.isNotEmpty() || messageOverride != null
 }
 
 /** Where a text box sits on one guest's card when moved for them alone; fractions, as in [TextSlot]. */

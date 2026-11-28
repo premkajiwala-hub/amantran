@@ -175,7 +175,7 @@ object ProjectLogic {
     fun slotsFor(project: Project, guest: Guest?): List<TextSlot> =
         project.slots.map { s ->
             guest?.slotTweaks?.get(s.id)?.let { t -> s.copy(x = t.x, y = t.y, width = t.width, size = t.size) } ?: s
-        }
+        } + (guest?.extraSlots ?: emptyList())
 
     /** The card's text for one guest from the template alone, ignoring edits made for them. */
     fun templateSlotText(project: Project, slot: TextSlot, guest: Guest): String =
