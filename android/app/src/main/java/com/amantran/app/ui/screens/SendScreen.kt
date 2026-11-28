@@ -1,6 +1,8 @@
 package com.amantran.app.ui.screens
 
 import com.amantran.app.model.t
+import androidx.compose.material3.CircularProgressIndicator
+import com.amantran.app.model.Lang
 
 import android.content.Intent
 import android.net.Uri
@@ -252,6 +254,9 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
     val extras = remember(guest.id) { mutableStateListOf<TextSlot>().apply { addAll(guest.extraSlots) } }
     var selectedSlot by remember(guest.id) { mutableStateOf(project.nameSlot?.id ?: project.slots.firstOrNull()?.id) }
     var message by remember(guest.id) { mutableStateOf(TextFieldValue(ProjectLogic.messageFor(project, guest))) }
+    var translatedTo by remember(guest.id) { mutableStateOf<Lang?>(null) }
+    var translating by remember(guest.id) { mutableStateOf(false) }
+    var translateFailed by remember(guest.id) { mutableStateOf(false) }
 
     fun edited(): Guest = guest.copy(
         cardOverrides = project.slots.mapNotNull { s ->
@@ -379,9 +384,34 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                         }) { Text(t("Reset card to the template", "कार्ड को मूल रूप पर लौटाएँ", "કાર્ડને મૂળ રૂપ પર પાછું લાવો")) }
                     }
                     Section(title = t("Their message", "उनका संदेश", "તેમનો સંદેશ")) {
+                        Text(t("Translate for this guest", "इस मेहमान के लिए अनुवाद करें", "આ મહેમાન માટે અનુવાદ કરો"), style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Lang.entries.forEach { lang ->
+                                FilterChip(
+                                    selected = translatedTo == lang,
+                                    enabled = !translating,
+                                    onClick = {
+                                        translating = true
+                                        translateFailed = false
+                                        vm.translateGuestMessage(guest, message.text, lang) { out ->
+                                            translating = false
+                                            if (out == null) translateFailed = true else { message = TextFieldValue(out); translatedTo = lang }
+                                        }
+                                    },
+                                    label = { Text(lang.native) },
+                                )
+                            }
+                            if (translating) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                        Text(
+                            if (translateFailed) t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો.")
+                            else t("Only this guest's message changes. Their name is spelled, not translated.", "सिर्फ़ इस मेहमान का संदेश बदलेगा। उनका नाम अनुवाद नहीं, वैसे ही लिखा जाएगा।", "ફક્ત આ મહેમાનનો સંદેશ બદલાશે. તેમનું નામ અનુવાદ નહીં, એમ જ લખાશે."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (translateFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         FormattedMessageField(value = message, onChange = { message = it })
                         MessageBubble(message.text)
-                        OutlinedButton(onClick = { message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest)) }) {
+                        OutlinedButton(onClick = { message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest)); translatedTo = null }) {
                             Text(t("Reset message to the template", "संदेश को मूल रूप पर लौटाएँ", "સંદેશને મૂળ રૂપ પર પાછો લાવો"))
                         }
                     }

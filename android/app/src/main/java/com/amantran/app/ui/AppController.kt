@@ -504,6 +504,39 @@ class AppController(private val app: Application) {
         }
     }
 
+    /**
+     * One guest's message in [target], for their edit screen. An unchanged message is rebuilt from
+     * the template in that language (their name spelled, the date written in it); a message edited
+     * for them is translated as it is. [onDone] gets null when translating failed.
+     */
+    fun translateGuestMessage(guest: Guest, current: String, target: Lang, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val p = _project.value
+            val known = knownNames(p)
+            val out = try {
+                if (current == ProjectLogic.templateMessageFor(p, guest)) {
+                    val body = p.message.body
+                    val from = MessageTranslate.scriptOf(body.replace(Templates.TOKEN, ""))
+                    val newBody = if (from == target) body else translateBody(body, from, target, known)
+                    val values = p.tagValues.mapValues { (k, v) ->
+                        when {
+                            v.isBlank() || (k == "date" && ProjectLogic.cleanDate(v) != null) || MessageTranslate.scriptOf(v) == target -> v
+                            target != Lang.EN && MessageTranslate.looksLikeNames(v) -> Translit.toScript(v, target)
+                            else -> translateTexts(listOf(v), MessageTranslate.scriptOf(v), target, known).single()
+                        }
+                    }
+                    ProjectLogic.templateMessageFor(p.copy(message = p.message.copy(language = target, body = newBody), tagValues = values), guest)
+                } else {
+                    val from = MessageTranslate.scriptOf(current)
+                    if (from == target) current else translateBody(current, from, target, known)
+                }
+            } catch (e: Exception) {
+                null
+            }
+            onDone(out)
+        }
+    }
+
     /** Every word of the guests' names, so a guest called "Dad" isn't translated as a word. */
     private fun knownNames(p: Project): Set<String> =
         p.guests.flatMap { it.name.split(Regex("[^A-Za-z]+")) }.map { it.lowercase() }
