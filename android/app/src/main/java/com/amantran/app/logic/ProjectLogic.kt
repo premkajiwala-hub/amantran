@@ -106,6 +106,15 @@ object ProjectLogic {
     fun personsFor(project: Project, guest: Guest): String? =
         guest.persons ?: project.group(guest.groupId)?.persons?.takeIf { it.isNotBlank() }
 
+    /** The guest's name for a message in [lang]: in Gujarati or Hindi letters when the host has them. */
+    fun nameIn(guest: Guest, lang: Lang): String =
+        if (lang == Lang.EN) guest.name else guest.nativeNames[lang]?.takeIf { it.isNotBlank() } ?: guest.name
+
+    /** Guests whose name would appear in English letters in a message in [lang]. */
+    fun namesMissingScript(project: Project, lang: Lang = project.message.language): List<Guest> =
+        if (lang == Lang.EN) emptyList()
+        else project.guests.filter { MessageTranslate.needsScript(nameIn(it, lang), lang) }
+
     fun messageVars(project: Project, guest: Guest): Map<String, String> {
         val lang = project.message.language
         val invited = functionsFor(project, guest)
@@ -118,7 +127,7 @@ object ProjectLogic {
         val venue = first?.let { listOf(it.venue, it.address).filter { s -> s.isNotBlank() }.joinToString(", ") }.orEmpty()
         val values = project.tagValues
         return values + mapOf(
-            "name" to guest.name,
+            "name" to nameIn(guest, lang),
             "functions" to invited.joinToString(", ") { it.name },
             // From the guest's first function; the typed value is for lists without functions.
             "date" to date.ifBlank { values["date"].orEmpty() },

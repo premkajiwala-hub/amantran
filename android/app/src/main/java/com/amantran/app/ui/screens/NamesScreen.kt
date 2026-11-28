@@ -86,7 +86,7 @@ fun NamesScreen(vm: AppController, project: Project) {
                         vm.update { p -> p.copy(guests = p.guests.map { g -> if (ProjectLogic.guestIssues(g, p.guests).none { it in ProjectLogic.BLOCKING }) g.copy(reviewed = true) else g }) }
                     }) { Text("Mark the rest as checked") }
                 }
-                if (vm.settings.serverConfigured) ScriptSection(vm, project)
+                ScriptSection(vm, project)
                 if (shown.isEmpty()) Banner(if (onlyLook) "All names checked." else "No guests yet.", tone = Tone.GOOD)
             }
         }
@@ -112,11 +112,19 @@ fun NamesScreen(vm: AppController, project: Project) {
 
 @Composable
 private fun ScriptSection(vm: AppController, project: Project) {
-    Section(title = "Names in Gujarati or Hindi", subtitle = "For cards in Gujarati or Hindi, AI can write every name in that script. Check them after.") {
+    Section(
+        title = "Names in Gujarati or Hindi",
+        subtitle = "For messages in Gujarati or Hindi, write every name in that script so it doesn't show in English. Free, on this phone; check them after.",
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { vm.convertNames(Lang.GU) }) { Text("ગુજરાતી") }
             OutlinedButton(onClick = { vm.convertNames(Lang.HI) }) { Text("हिन्दी") }
             if (project.guests.any { it.latinName != null }) TextButton(onClick = vm::restoreLatinNames) { Text("Back to English") }
+        }
+        val gu = project.guests.count { it.nativeNames[Lang.GU] != null }
+        val hi = project.guests.count { it.nativeNames[Lang.HI] != null }
+        if (gu + hi > 0) {
+            Text("Written so far: ${gu} in ગુજરાતી, ${hi} in हिन्दी. Tap a guest to correct a spelling.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -164,6 +172,8 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
     var name by remember { mutableStateOf(guest.name) }
     var phone by remember { mutableStateOf(guest.phone) }
     var notOnWhatsApp by remember { mutableStateOf(guest.onWhatsApp == false) }
+    var nameGu by remember { mutableStateOf(guest.nativeNames[Lang.GU].orEmpty()) }
+    var nameHi by remember { mutableStateOf(guest.nativeNames[Lang.HI].orEmpty()) }
     val check = Phone.check(phone)
 
     AlertDialog(
@@ -201,6 +211,16 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                     isError = !check.status.sendable,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                OutlinedTextField(
+                    value = nameGu, onValueChange = { nameGu = it },
+                    label = { Text("Name in ગુજરાતી (for Gujarati messages)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = nameHi, onValueChange = { nameHi = it },
+                    label = { Text("Name in हिन्दी (for Hindi messages)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Not on WhatsApp", Modifier.weight(1f))
                     Switch(checked = notOnWhatsApp, onCheckedChange = { notOnWhatsApp = it })
@@ -220,7 +240,11 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                     guest.onWhatsApp == false -> null
                     else -> guest.onWhatsApp
                 }
-                onSave(withPhone.copy(name = name.replace(Regex("\\s+"), " ").trim(), onWhatsApp = wa))
+                val native = buildMap {
+                    nameGu.trim().takeIf { it.isNotEmpty() }?.let { put(Lang.GU, it) }
+                    nameHi.trim().takeIf { it.isNotEmpty() }?.let { put(Lang.HI, it) }
+                }
+                onSave(withPhone.copy(name = name.replace(Regex("\\s+"), " ").trim(), onWhatsApp = wa, nativeNames = native))
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

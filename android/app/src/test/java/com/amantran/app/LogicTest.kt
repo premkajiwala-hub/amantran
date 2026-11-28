@@ -12,6 +12,7 @@ import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
 import com.amantran.app.logic.WaFormat
+import com.amantran.app.logic.MessageTranslate
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
 import com.amantran.app.model.Group
@@ -368,5 +369,37 @@ class WaFormatTest {
 
     @Test fun eachLineIsMarkedOnItsOwn() {
         assertEquals("_one_\n_two_", WaFormat.toggle("one\ntwo", 0, 7, WaFormat.Style.ITALIC)!!.text)
+    }
+}
+
+class MessageLanguageTest {
+    @Test fun translationKeepsTagsAndLines() {
+        val template = "Dear {name},\n\nWe invite you to the wedding of {couple}. 🙏\n— {host}"
+        val pieces = MessageTranslate.pieces(template)
+        val words = pieces.filter { it.translate }.map { it.text }
+        // Only words go to the translator; punctuation, emoji, tags and line breaks stay put.
+        assertEquals(listOf("Dear", "We invite you to the wedding of"), words)
+        val out = MessageTranslate.join(pieces, words.map { "[" + it + "]" })
+        assertTrue(out.contains("{name}"))
+        assertTrue(out.contains("{couple}"))
+        assertTrue(out.contains("{host}"))
+        assertEquals(template.count { it == '\n' }, out.count { it == '\n' })
+        assertEquals(template, MessageTranslate.join(pieces, words))
+    }
+
+    @Test fun namesFollowTheMessageLanguage() {
+        val p = ProjectLogic.newProject()
+        val g = ProjectLogic.makeGuest("Bharat Bhai Kajiwala", "9876543210", true, GuestSource.MANUAL, p)
+        val gu = p.copy(message = p.message.copy(language = Lang.GU), guests = listOf(g))
+        assertEquals(1, ProjectLogic.namesMissingScript(gu).size)
+        val written = g.copy(nativeNames = mapOf(Lang.GU to "ભરતભાઈ કાજીવાળા"))
+        val gu2 = gu.copy(guests = listOf(written))
+        assertEquals("ભરતભાઈ કાજીવાળા", ProjectLogic.messageVars(gu2, written)["name"])
+        assertTrue(ProjectLogic.namesMissingScript(gu2).isEmpty())
+        assertEquals("Bharatbhai Kajiwala", ProjectLogic.messageVars(p.copy(guests = listOf(written)), written)["name"])
+        assertEquals(Lang.GU, MessageTranslate.scriptOf("પ્રિય {name}"))
+        assertEquals(Lang.HI, MessageTranslate.scriptOf("प्रिय"))
+        val back = ProjectJson.fromJson(ProjectJson.toJson(gu2))
+        assertEquals(written.nativeNames, back.guests.single().nativeNames)
     }
 }

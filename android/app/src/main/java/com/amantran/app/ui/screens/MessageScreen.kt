@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import com.amantran.app.ui.components.Tone
+import com.amantran.app.ui.components.Banner
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,6 +66,8 @@ private data class TagRequest(val key: String, val insert: Boolean)
 fun MessageScreen(vm: AppController, project: Project) {
     val edits by vm.edits.collectAsStateWithLifecycle()
     var switchTo by remember { mutableStateOf<Pair<Lang, Boolean>?>(null) }
+    var translateTo by remember { mutableStateOf<Lang?>(null) }
+    val missingNames = ProjectLogic.namesMissingScript(project).size
     val sampleGuest = project.guests.firstOrNull() ?: ProjectLogic.sampleGuest(project)
 
     fun loadTemplate(lang: Lang, simple: Boolean) {
@@ -82,7 +87,8 @@ fun MessageScreen(vm: AppController, project: Project) {
                         selected = project.message.language == lang,
                         onClick = {
                             if (lang == project.message.language) return@FilterChip
-                            if (project.message.edited) switchTo = lang to false else loadTemplate(lang, simple = false)
+                            // The host's own words are translated; the ready-made message is swapped.
+                            if (project.message.edited) translateTo = lang else loadTemplate(lang, simple = false)
                         },
                         label = { Text(lang.native) },
                     )
@@ -96,6 +102,12 @@ fun MessageScreen(vm: AppController, project: Project) {
                 OutlinedButton(onClick = { if (project.message.edited) switchTo = project.message.language to true else loadTemplate(project.message.language, true) }) {
                     Text("Simple (name only)")
                 }
+            }
+            if (missingNames > 0) {
+                val lang = project.message.language
+                Banner("$missingNames guest name${if (missingNames == 1) " is" else "s are"} still in English letters, so they'd show in English inside this ${lang.english} message.", tone = Tone.WARNING)
+                Button(onClick = { vm.convertNames(lang, onlyMissing = true) }) { Text("Write names in ${lang.native}") }
+                Text("Free, on this phone. Check the names afterwards on the Names step.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -119,6 +131,27 @@ fun MessageScreen(vm: AppController, project: Project) {
             onConfirm = { loadTemplate(lang, simple) },
             onDismiss = { switchTo = null },
             dismissLabel = "Keep mine",
+        )
+    }
+
+    translateTo?.let { lang ->
+        AlertDialog(
+            onDismissRequest = { translateTo = null },
+            title = { Text("Switch to ${lang.native}?") },
+            text = {
+                Text("Translate the message you wrote into ${lang.english}, or start from the ready-made ${lang.english} message. Guests' names are written in ${lang.native} too.")
+            },
+            confirmButton = { TextButton(onClick = { translateTo = null; vm.translateMessage(lang) }) { Text("Translate mine") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { translateTo = null }) { Text("Cancel") }
+                    TextButton(onClick = {
+                        translateTo = null
+                        loadTemplate(lang, simple = false)
+                        if (ProjectLogic.namesMissingScript(project, lang).isNotEmpty()) vm.convertNames(lang, onlyMissing = true)
+                    }) { Text("Ready-made") }
+                }
+            },
         )
     }
 }

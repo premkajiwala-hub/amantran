@@ -137,6 +137,8 @@ data class Guest(
     val name: String,
     /** The English-letters name kept when names are converted to Gujarati or Hindi, for undo. */
     val latinName: String? = null,
+    /** The name written in Gujarati or Hindi letters, used in messages in that language. */
+    val nativeNames: Map<Lang, String> = emptyMap(),
     val phone: String,
     val e164: String?,
     val numberStatus: NumberStatus,

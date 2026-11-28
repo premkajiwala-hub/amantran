@@ -86,6 +86,7 @@ object ProjectJson {
         put("contactName", g.contactName)
         put("name", g.name)
         put("latinName", g.latinName ?: JSONObject.NULL)
+        put("nativeNames", JSONObject().apply { g.nativeNames.forEach { (l, n) -> put(l.code, n) } })
         put("phone", g.phone)
         put("e164", g.e164 ?: JSONObject.NULL)
         put("numberStatus", g.numberStatus.name)
@@ -198,6 +199,9 @@ object ProjectJson {
             contactName = o.str("contactName"),
             name = o.str("name"),
             latinName = o.strOrNull("latinName"),
+            nativeNames = o.optJSONObject("nativeNames")?.let { n ->
+                Lang.entries.filter { it != Lang.EN }.mapNotNull { l -> n.strOrNull(l.code)?.let { l to it } }.toMap()
+            } ?: emptyMap(),
             phone = o.str("phone"),
             e164 = o.strOrNull("e164"),
             numberStatus = enumOf(o.strOrNull("numberStatus"), NumberStatus.INVALID),

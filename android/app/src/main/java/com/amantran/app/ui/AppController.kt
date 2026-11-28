@@ -9,6 +9,8 @@ import com.amantran.app.data.ProjectStore
 import com.amantran.app.data.ServerApi
 import com.amantran.app.data.SettingsStore
 import com.amantran.app.logic.Import
+import com.amantran.app.logic.MessageTranslate
+import com.amantran.app.logic.Templates
 import com.amantran.app.logic.ImportRow
 import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
@@ -26,6 +28,7 @@ import com.amantran.app.platform.CardLoader
 import com.amantran.app.platform.CardPainter
 import com.amantran.app.platform.Phonebook
 import com.amantran.app.platform.NextGuestBubble
+import com.amantran.app.platform.OnDeviceTranslator
 import com.amantran.app.platform.WhatsApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -431,31 +434,82 @@ class AppController(private val app: Application) {
         }
     }
 
-    fun convertNames(target: Lang) {
-        val guests = _project.value.guests
-        if (guests.isEmpty()) return
+    /**
+     * Writes every guest's name in Gujarati or Hindi letters with the free on-phone translator, for
+     * messages in that language. Names the host already wrote in that script are kept.
+     */
+    fun convertNames(target: Lang, onlyMissing: Boolean = false) {
+        if (target == Lang.EN) return
+        val todo = _project.value.guests.filter { g ->
+            val current = g.nativeNames[target]
+            !(onlyMissing && current != null) && MessageTranslate.needsScript(g.name, target)
+        }
+        if (todo.isEmpty()) {
+            message("All names are already in ${target.native}.")
+            return
+        }
         viewModelScope.launch {
-            _busy.value = "Writing names in ${target.english}…"
+            _busy.value = "Writing ${todo.size} names in ${target.native}… The first time, this downloads the language (about 30 MB)."
             try {
-                val sources = guests.map { it.latinName ?: it.name }
-                val out = withContext(Dispatchers.IO) { sources.chunked(300).flatMap { api.transliterate(target, it) } }
-                val byId = guests.indices.associate { guests[it].id to out[it] }
-                update { p ->
-                    p.copy(guests = p.guests.map { g -> byId[g.id]?.let { g.copy(latinName = g.latinName ?: g.name, name = it) } ?: g })
-                }
+                val out = OnDeviceTranslator.translate(todo.map { it.name }, Lang.EN, target)
+                val byId = todo.indices.associate { todo[it].id to out[it].trim() }
+                update { p -> p.copy(guests = p.guests.map { g -> byId[g.id]?.let { g.copy(nativeNames = g.nativeNames + (target to it)) } ?: g }) }
                 bumpEdits()
-                message("Names written in ${target.english}. You can still edit each one.", "Undo") { restoreLatinNames() }
-            } catch (e: ApiException) {
-                message(e.message ?: "Couldn't convert the names.")
+                message("${todo.size} names written in ${target.native}. Check them on the Names step.", "Undo") { clearNativeNames(target, todo.map { it.id }.toSet()) }
+            } catch (e: Exception) {
+                message("Couldn't write the names in ${target.english}. Check the internet for the first download and try again.")
             } finally {
                 _busy.value = null
             }
         }
     }
 
+    fun clearNativeNames(target: Lang, ids: Set<String>? = null) {
+        update { p -> p.copy(guests = p.guests.map { g -> if (ids == null || g.id in ids) g.copy(nativeNames = g.nativeNames - target) else g }) }
+        bumpEdits()
+    }
+
+    /** Old builds wrote converted names over the English ones; this puts the English back. */
     fun restoreLatinNames() {
         update { p -> p.copy(guests = p.guests.map { g -> g.latinName?.let { g.copy(name = it, latinName = null) } ?: g }) }
         bumpEdits()
+    }
+
+    /**
+     * Translates the host's own message (and the values of its tags) into [target], keeping {tags},
+     * line breaks and emoji as they are.
+     */
+    fun translateMessage(target: Lang) {
+        val p0 = _project.value
+        val body = p0.message.body
+        val from = MessageTranslate.scriptOf(body.replace(Templates.TOKEN, ""))
+        if (from == target) {
+            update { it.copy(message = it.message.copy(language = target)) }
+            bumpEdits()
+            return
+        }
+        viewModelScope.launch {
+            _busy.value = "Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB)."
+            try {
+                val pieces = MessageTranslate.pieces(body)
+                val words = pieces.filter { it.translate }.map { it.text }
+                val values = p0.tagValues.filterValues { it.isNotBlank() && MessageTranslate.scriptOf(it) == from }
+                val out = OnDeviceTranslator.translate(words + values.values.toList(), from, target)
+                val newBody = MessageTranslate.join(pieces, out.take(words.size))
+                val newValues = values.keys.zip(out.drop(words.size)).toMap()
+                update { p -> p.copy(message = p.message.copy(language = target, body = newBody, edited = true), tagValues = p.tagValues + newValues) }
+                bumpEdits()
+                message("Message translated to ${target.native}. Please read it once and fix any words.", "Undo") {
+                    update { p -> p.copy(message = p0.message, tagValues = p0.tagValues) }
+                    bumpEdits()
+                }
+                if (ProjectLogic.namesMissingScript(_project.value, target).isNotEmpty()) convertNames(target, onlyMissing = true)
+            } catch (e: Exception) {
+                message("Couldn't translate. Check the internet for the first download and try again.")
+            } finally {
+                _busy.value = null
+            }
+        }
     }
 
     // ---------- Sending ----------
