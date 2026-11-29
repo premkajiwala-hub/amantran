@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.Bitmap
 import androidx.core.content.FileProvider
 import com.amantran.app.logic.Phone
@@ -54,9 +55,20 @@ object WhatsApp {
                 val digits = Phone.digits(e164)
                 if (digits.isNotEmpty()) putExtra("jid", "$digits@s.whatsapp.net")
                 setPackage(target)
-                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // A different identity for each share, so Android never treats it as a repeat.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) identifier = "amantran-${System.nanoTime()}"
             }
-            context.startActivity(intent)
+            if (context is android.app.Activity) {
+                context.startActivity(intent)
+            } else {
+                // From the floating panel: open WhatsApp through an invisible screen in a fresh task,
+                // so WhatsApp opens this guest's chat instead of its "Send to…" contact search.
+                context.startActivity(
+                    Intent(context, SendTrampolineActivity::class.java)
+                        .putExtra(SendTrampolineActivity.EXTRA_SHARE, intent)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                )
+            }
             Result.Opened
         } catch (_: ActivityNotFoundException) {
             Result.Failed("WhatsApp isn't installed on this phone.")

@@ -622,6 +622,7 @@ class AppController(private val app: Application) {
 
     // ---------- Sending, with confirmation and the Next-guest bubble ----------
 
+
     /** The guest whose WhatsApp chat is open; they only count as sent once the host confirms. */
     private var awaiting: String? = null
 
@@ -637,6 +638,12 @@ class AppController(private val app: Application) {
 
     /** The guest shown on the floating panel, for Previous and Next. */
     private var panelGuest: String? = null
+
+    /** The pending open from the panel; a newer tap replaces it. */
+    private var panelOpen: Job? = null
+
+    /** When WhatsApp was last asked to open a chat, so the next one waits until it's settled. */
+    private var lastLaunchAt = 0L
 
     /** Guests the panel can move between, in list order. */
     private fun route(p: Project = _project.value) = p.guests.filter { sendable(p, it) }
@@ -666,8 +673,15 @@ class AppController(private val app: Application) {
     suspend fun openWhatsApp(launcher: android.content.Context, guest: Guest, direct: Boolean = true): Boolean {
         panelGuest = guest.id
         val file = prepareCard(guest) ?: return false
+        // Asking WhatsApp for a new chat while it's still opening the last one makes it show its
+        // contact search, so launches are kept at least this far apart.
+        val wait = lastLaunchAt + LAUNCH_GAP_MS - System.currentTimeMillis()
+        if (wait > 0) delay(wait)
+        // The host moved on to another guest while this card was being drawn.
+        if (panelGuest != guest.id) return false
         val p = _project.value
         val result = WhatsApp.share(launcher, file, ProjectLogic.messageFor(p, guest), if (direct) guest.e164 else null, p.whatsappPackage)
+        lastLaunchAt = System.currentTimeMillis()
         if (result is WhatsApp.Result.Failed) {
             message(result.message)
             // The chat couldn't open: the guest is listed under Failed until it's sent another way.
@@ -724,9 +738,23 @@ class AppController(private val app: Application) {
         openFromBubble(next)
     }
 
+    /**
+     * Opens a guest's chat from the panel. Quick taps on Previous or Next only move through the
+     * list; the chat opens once the host stops on a guest, so WhatsApp gets one request at a time.
+     */
     private fun openFromBubble(guest: Guest) {
-        NextGuestBubble.show(app, NextGuestBubble.State.Preparing(guest.name), bubbleActions)
-        viewModelScope.launch { openWhatsApp(app, guest) }
+        panelGuest = guest.id
+        awaiting = null
+        NextGuestBubble.show(
+            app,
+            NextGuestBubble.State.Preparing(guest.name, neighbour(guest.id, -1) != null, neighbour(guest.id, 1) != null),
+            bubbleActions,
+        )
+        panelOpen?.cancel()
+        panelOpen = viewModelScope.launch {
+            delay(TAP_SETTLE_MS)
+            openWhatsApp(app, guest)
+        }
     }
 
     private val bubbleActions: NextGuestBubble.Actions = object : NextGuestBubble.Actions {
@@ -747,11 +775,11 @@ class AppController(private val app: Application) {
 
         // Previous and Next only move between guests; they don't change anyone's status.
         override fun previous() {
-            neighbour(panelGuest, -1)?.let { awaiting = null; openFromBubble(it) }
+            neighbour(panelGuest, -1)?.let { openFromBubble(it) }
         }
 
         override fun next() {
-            neighbour(panelGuest, 1)?.let { awaiting = null; openFromBubble(it) }
+            neighbour(panelGuest, 1)?.let { openFromBubble(it) }
         }
 
         override fun openApp() {
@@ -790,3 +818,9 @@ class AppController(private val app: Application) {
         }
     }
 }
+
+/** How long the panel waits after a tap before opening, so quick taps collapse into one. */
+private const val TAP_SETTLE_MS = 450L
+
+/** The least time between two chats being opened in WhatsApp. */
+private const val LAUNCH_GAP_MS = 1500L

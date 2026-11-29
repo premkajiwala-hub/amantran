@@ -40,7 +40,7 @@ object NextGuestBubble {
             val name: String, val sent: Int, val total: Int,
             val hasPrevious: Boolean, val hasNext: Boolean, val alreadySent: Boolean,
         ) : State
-        data class Preparing(val name: String) : State
+        data class Preparing(val name: String, val hasPrevious: Boolean, val hasNext: Boolean) : State
         /** Every guest has their card. */
         data class Done(val sent: Int, val total: Int) : State
         /** Nobody is left waiting, but some were skipped or failed. */
@@ -223,20 +223,24 @@ object NextGuestBubble {
         val full = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
         /** Previous · Skip · Next, with the buttons that can't be used faded out. */
-        fun navRow(hasPrevious: Boolean, hasNext: Boolean, withSkip: Boolean): LinearLayout {
+        fun navRow(hasPrevious: Boolean, hasNext: Boolean, withSkip: Boolean, skipEnabled: Boolean = true): LinearLayout {
             val row = LinearLayout(app).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, app.dp(8f), 0, 0)
             }
             fun add(label: String, enabled: Boolean, onClick: () -> Unit) {
                 if (row.childCount > 0) row.addView(View(app), LinearLayout.LayoutParams(app.dp(8f), 1))
-                val b = app.button(label, muted, light) { if (enabled) onClick() }
+                val b = app.button(label, muted, light) { if (enabled) onClick() }.apply {
+                    maxLines = 1
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setPadding(app.dp(6f), app.dp(10f), app.dp(6f), app.dp(10f))
+                }
                 if (!enabled) { b.alpha = 0.35f; b.isClickable = false }
                 row.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
-            add(t("◀  Previous", "◀  पिछला", "◀  પાછળનું"), hasPrevious) { actions.previous() }
-            if (withSkip) add(t("Skip", "छोड़ें", "છોડો"), true) { actions.skip() }
-            add(t("Next  ▶", "अगला  ▶", "આગળનું  ▶"), hasNext) { actions.next() }
+            add(t("◀ Previous", "◀ पिछला", "◀ પાછળનું"), hasPrevious) { actions.previous() }
+            if (withSkip) add(t("Skip", "छोड़ें", "છોડો"), skipEnabled) { actions.skip() }
+            add(t("Next ▶", "अगला ▶", "આગળનું ▶"), hasNext) { actions.next() }
             return row
         }
 
@@ -251,6 +255,13 @@ object NextGuestBubble {
             is State.Preparing -> {
                 body.text = com.amantran.app.model.t("Opening ${state.name}…", "${state.name} खुल रहा है…", "${state.name} ખૂલે છે…")
                 hint.text = t("Drawing their card.", "उनका कार्ड बन रहा है।", "તેમનું કાર્ડ બને છે.")
+                // The same buttons in the same places as while sending, so quick taps on Previous
+                // or Next keep landing; only Sent and Skip wait until the chat is open.
+                outer.addView(app.button(t("✓  Sent · next guest", "✓  भेजा · अगला मेहमान", "✓  મોકલ્યું · આગળનો મહેમાન"), green, Color.WHITE) {}.apply {
+                    alpha = 0.35f
+                    isClickable = false
+                }, full)
+                outer.addView(navRow(state.hasPrevious, state.hasNext, withSkip = true, skipEnabled = false), full)
             }
             is State.Done -> {
                 body.text = t("All done 🎉", "सब हो गया 🎉", "બધું થઈ ગયું 🎉")

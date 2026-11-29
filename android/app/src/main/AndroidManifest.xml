@@ -33,6 +33,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Opens WhatsApp for the floating panel from a visible screen, in its own task. -->
+        <activity
+            android:name=".platform.SendTrampolineActivity"
+            android:exported="false"
+            android:taskAffinity="com.amantran.app.send"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
