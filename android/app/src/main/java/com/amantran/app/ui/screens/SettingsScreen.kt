@@ -29,7 +29,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -41,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,8 +59,6 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
     val project by vm.project.collectAsStateWithLifecycle()
     val contacts by vm.contacts.collectAsStateWithLifecycle()
     val installed = remember { WhatsApp.installedPackages(context) }
-    var serverUrl by remember { mutableStateOf(vm.settings.serverUrl) }
-    var pilotCode by remember { mutableStateOf(vm.settings.pilotCode) }
     var ownNumber by remember { mutableStateOf(vm.settings.ownNumber) }
     var confirmReset by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -146,41 +142,6 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = project.whatsappPackage == Project.WHATSAPP, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP) } }, label = { Text("WhatsApp") })
                         FilterChip(selected = project.whatsappPackage == Project.WHATSAPP_BUSINESS, onClick = { vm.update { it.copy(whatsappPackage = Project.WHATSAPP_BUSINESS) } }, label = { Text("WhatsApp Business") })
-                    }
-                }
-            }
-
-            Section(
-                title = t("Card reading with AI (optional)", "AI से कार्ड पढ़ना (वैकल्पिक)", "AI થી કાર્ડ વાંચવું (વૈકલ્પિક)"),
-                subtitle = t("Reads the couple, functions and dates from your card and finds the name blank. Needs your own Amantran server. Without it, place the name and type the details by hand.", "आपके कार्ड से जोड़े, समारोह और तारीखें पढ़ता है और नाम की खाली जगह ढूँढता है। इसके लिए अपना Amantran सर्वर चाहिए। इसके बिना नाम खुद रखें और जानकारी हाथ से लिखें।", "તમારા કાર્ડમાંથી જોડી, પ્રસંગો અને તારીખો વાંચે છે અને નામની ખાલી જગ્યા શોધે છે. તેના માટે પોતાનું Amantran સર્વર જોઈએ. તેના વિના નામ જાતે મૂકો અને વિગતો હાથે લખો."),
-            ) {
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = { serverUrl = it },
-                    label = { Text(t("Server address", "सर्वर पता", "સર્વર સરનામું")) },
-                    placeholder = { Text("https://amantran-xyz.vercel.app") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = pilotCode,
-                    onValueChange = { pilotCode = it },
-                    label = { Text(t("Pilot code", "पायलट कोड", "પાયલટ કોડ")) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.testServer(serverUrl, pilotCode) }, enabled = serverUrl.isNotBlank()) { Text(t("Save and test", "सहेजें और जाँचें", "સાચવો અને તપાસો")) }
-                    if (vm.settings.serverConfigured) {
-                        TextButton(onClick = {
-                            serverUrl = ""
-                            pilotCode = ""
-                            vm.settings.serverUrl = ""
-                            vm.settings.pilotCode = ""
-                            vm.message(t("Card reading turned off.", "कार्ड पढ़ना बंद किया।", "કાર્ડ વાંચવાનું બંધ કર્યું."))
-                        }) { Text(t("Turn off", "बंद करें", "બંધ કરો")) }
                     }
                 }
             }

@@ -5,10 +5,7 @@ import com.amantran.app.model.t
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
-import android.util.Base64
-import com.amantran.app.data.ApiException
 import com.amantran.app.data.ProjectStore
-import com.amantran.app.data.ServerApi
 import com.amantran.app.data.SettingsStore
 import com.amantran.app.logic.Import
 import com.amantran.app.logic.MessageTranslate
@@ -91,7 +88,6 @@ class AppController(private val app: Application) {
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = ProjectStore(app)
     val settings = SettingsStore(app)
-    private val api = ServerApi(settings)
 
     private val _project = MutableStateFlow(ProjectLogic.newProject())
     val project: StateFlow<Project> = _project.asStateFlow()
@@ -314,52 +310,6 @@ class AppController(private val app: Application) {
 
     fun removeSlot(id: String) = update { p ->
         p.copy(slots = p.slots.filter { it.id != id || it.kind == SlotKind.NAME }, guests = p.guests.map { it.copy(cardOverrides = it.cardOverrides - id) })
-    }
-
-    fun readCardWithAi() {
-        val card = _project.value.card ?: return
-        viewModelScope.launch {
-            _busy.value = t("Reading your card… this can take up to a minute.", "आपका कार्ड पढ़ रहे हैं… इसमें एक मिनट तक लग सकता है।", "તમારું કાર્ડ વાંચીએ છીએ… આમાં એક મિનિટ સુધી લાગી શકે.")
-            try {
-                val reading = withContext(Dispatchers.IO) {
-                    val bytes = store.cardFile.readBytes()
-                    api.readCard(Base64.encodeToString(bytes, Base64.NO_WRAP), card.width, card.height)
-                }
-                if (!reading.isInvitation) {
-                    message(t("This doesn't look like an invitation card. You can still fill in the details by hand.", "यह निमंत्रण कार्ड नहीं लगता। आप जानकारी हाथ से भर सकते हैं।", "આ આમંત્રણ કાર્ડ નથી લાગતું. તમે વિગતો હાથે ભરી શકો."))
-                    return@launch
-                }
-                update { ServerApi.applyReading(it, reading) }
-                bumpEdits()
-                _overlay.value = Overlay.PLACE_NAME
-                message(
-                    if (reading.nameBlankFound) t("Found where the name goes. Check it and tap Done.", "नाम की जगह मिल गई। जाँचें और हो गया दबाएँ।", "નામની જગ્યા મળી ગઈ. તપાસો અને થઈ ગયું દબાવો.")
-                    else t("Couldn't find a clear blank for the name, so it's a guess. Drag it into place.", "नाम की साफ़ खाली जगह नहीं मिली, यह अंदाज़ा है। खींचकर सही जगह रखें।", "નામની સ્પષ્ટ ખાલી જગ્યા ન મળી, આ અંદાજ છે. ખેંચીને સાચી જગ્યાએ મૂકો."),
-                )
-            } catch (e: ApiException) {
-                message(e.message ?: t("Card reading failed.", "कार्ड पढ़ना नहीं हो पाया।", "કાર્ડ વાંચી ન શકાયું."))
-            } catch (e: Exception) {
-                message(t("Card reading failed. You can fill in the details by hand.", "कार्ड पढ़ना नहीं हो पाया। आप जानकारी हाथ से भर सकते हैं।", "કાર્ડ વાંચી ન શકાયું. તમે વિગતો હાથે ભરી શકો."))
-            } finally {
-                _busy.value = null
-            }
-        }
-    }
-
-    fun testServer(url: String, code: String) {
-        settings.serverUrl = url
-        settings.pilotCode = code
-        viewModelScope.launch {
-            _busy.value = t("Checking the server…", "सर्वर जाँच रहे हैं…", "સર્વર તપાસીએ છીએ…")
-            try {
-                withContext(Dispatchers.IO) { api.ping() }
-                message(t("Connected. Card reading is ready.", "जुड़ गया। कार्ड पढ़ना तैयार है।", "જોડાઈ ગયું. કાર્ડ વાંચવાનું તૈયાર છે."))
-            } catch (e: ApiException) {
-                message(e.message ?: t("Couldn't connect.", "जुड़ नहीं पाया।", "જોડાઈ ન શકાયું."))
-            } finally {
-                _busy.value = null
-            }
-        }
     }
 
     // ---------- Guests ----------
