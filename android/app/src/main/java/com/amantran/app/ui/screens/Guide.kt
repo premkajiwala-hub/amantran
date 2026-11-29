@@ -314,9 +314,9 @@ private fun stepHelp(step: Step): String = when (step) {
         "કાર્ડ માટે નામ સુધારાયા છે. નામ કે નંબર સુધારવા મહેમાન પર ટૅપ કરો, અથવા એક ટૅપમાં શ્રી, ભાઈ, બેન કે & Family ઉમેરો.",
     )
     Step.MESSAGE -> t(
-        "Pick a language and a ready-made message, or write your own. Tap Guest's name, Date or Your own to put a tag where the cursor is.",
-        "भाषा और तैयार संदेश चुनें, या अपना लिखें। कर्सर की जगह टैग डालने के लिए मेहमान का नाम, तारीख या अपना दबाएँ।",
-        "ભાષા અને તૈયાર સંદેશ પસંદ કરો, અથવા તમારો લખો. કર્સરની જગ્યાએ ટૅગ ઉમેરવા મહેમાનનું નામ, તારીખ કે પોતાનું દબાવો.",
+        "Pick a language and write your message. Tap Guest's name, Date or Your own to put a tag where the cursor is.",
+        "भाषा चुनें और अपना संदेश लिखें। कर्सर की जगह टैग डालने के लिए मेहमान का नाम, तारीख या अपना दबाएँ।",
+        "ભાષા પસંદ કરો અને તમારો સંદેશ લખો. કર્સરની જગ્યાએ ટૅગ ઉમેરવા મહેમાનનું નામ, તારીખ કે પોતાનું દબાવો.",
     )
     Step.SEND -> t(
         "Tap Send Message on WhatsApp. Their chat opens with the card and message; press WhatsApp's Send, then Sent · next guest.",

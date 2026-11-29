@@ -73,7 +73,6 @@ import com.amantran.app.ui.components.Section
 @Composable
 fun MessageScreen(vm: AppController, project: Project) {
     val edits by vm.edits.collectAsStateWithLifecycle()
-    var switchTo by remember { mutableStateOf<Pair<Lang, Boolean>?>(null) }
     var translateTo by remember { mutableStateOf<Lang?>(null) }
     val sampleGuest = project.guests.firstOrNull() ?: ProjectLogic.sampleGuest(project)
 
@@ -101,15 +100,6 @@ fun MessageScreen(vm: AppController, project: Project) {
                     )
                 }
             }
-            Text(t("Ready-made messages", "तैयार संदेश", "તૈયાર સંદેશ"), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { if (project.message.edited) switchTo = project.message.language to false else loadTemplate(project.message.language, false) }) {
-                    Text(t("Detailed", "विस्तार से", "વિગતવાર"))
-                }
-                OutlinedButton(onClick = { if (project.message.edited) switchTo = project.message.language to true else loadTemplate(project.message.language, true) }) {
-                    Text(t("Simple (name only)", "सरल (सिर्फ़ नाम)", "સાદો (ફક્ત નામ)"))
-                }
-            }
         }
 
         key(edits, project.message.language) {
@@ -122,17 +112,6 @@ fun MessageScreen(vm: AppController, project: Project) {
         ) {
             GuestPreview(vm, project, sampleGuest)
         }
-    }
-
-    switchTo?.let { (lang, simple) ->
-        ConfirmDialog(
-            title = t("Replace your message?", "आपका संदेश बदलें?", "તમારો સંદેશ બદલવો?"),
-            text = t("This replaces the message you wrote with the ready-made ${if (simple) "simple" else "detailed"} ${lang.english} one.", "यह आपके लिखे संदेश को तैयार ${if (simple) "सरल" else "विस्तृत"} ${lang.native} संदेश से बदल देगा।", "આ તમારા લખેલા સંદેશને તૈયાર ${if (simple) "સાદા" else "વિગતવાર"} ${lang.native} સંદેશથી બદલી દેશે."),
-            confirmLabel = t("Replace", "बदलें", "બદલો"),
-            onConfirm = { loadTemplate(lang, simple) },
-            onDismiss = { switchTo = null },
-            dismissLabel = t("Keep mine", "मेरा रखें", "મારો રાખો"),
-        )
     }
 
     translateTo?.let { lang ->
