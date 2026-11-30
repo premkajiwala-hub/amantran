@@ -13,6 +13,8 @@ import com.amantran.app.logic.Templates
 import com.amantran.app.logic.ImportRow
 import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
+import com.amantran.app.logic.TranslationCheckFailed
+import com.amantran.app.logic.MessageTranslator
 import com.amantran.app.logic.Translit
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.Guest
@@ -417,35 +419,59 @@ class AppController(private val app: Application) {
         bumpEdits()
     }
 
+    /** The host typed or pasted into the message box (see [ProjectLogic.editMessage]). */
+    fun editMessage(text: String) = update { ProjectLogic.editMessage(it, text) }
+
     /**
-     * Translates the host's own message (and the values of its tags) into [target], keeping {tags},
-     * line breaks and emoji as they are.
+     * Shows the message in [lang] when no translating is needed: the host's original in its own
+     * language, or a translation made before. False when it has to be translated first.
+     */
+    fun showStoredLanguage(lang: Lang): Boolean {
+        val shown = ProjectLogic.storedVersion(_project.value, lang) ?: return false
+        update { shown }
+        bumpEdits()
+        return true
+    }
+
+    /** Replaces the host's message with the ready-made one in [lang]. */
+    fun useReadyMade(lang: Lang) {
+        update { ProjectLogic.readyMade(it, lang) }
+        bumpEdits()
+    }
+
+    /**
+     * Translates the host's original message (and the values of its tags) into [target] and keeps
+     * the translation, so switching back and forth never translates a translation. The original
+     * itself is never changed. A translation that fails its checks isn't shown.
      */
     fun translateMessage(target: Lang) {
         val p0 = _project.value
-        val body = p0.message.body
-        val from = MessageTranslate.scriptOf(body.replace(Templates.TOKEN, ""))
-        val values = p0.tagValues.filter { (k, v) -> v.isNotBlank() && !(k == "date" && ProjectLogic.cleanDate(v) != null) && MessageTranslate.scriptOf(v) != target }
-        if (from == target && values.isEmpty()) {
-            update { it.copy(message = it.message.copy(language = target)) }
-            bumpEdits()
-            return
-        }
+        val m = p0.message
+        val source = m.original ?: m.body
+        val from = if (m.original != null) m.originalLanguage else MessageTranslate.languageOf(source, m.language)
         viewModelScope.launch {
             _busy.value = t("Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB).", "आपके संदेश का ${target.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "તમારા સંદેશનો ${target.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
             try {
                 val known = knownNames(p0)
-                val newBody = if (from == target) body else translateBody(body, from, target, known)
-                val newValues = values.mapValues { (_, v) ->
-                    if (target != Lang.EN && MessageTranslate.looksLikeNames(v)) Translit.toScript(v, target)
-                    else translateTexts(listOf(v), MessageTranslate.scriptOf(v), target, known).single()
+                val body = if (from == target) source else translate(source, from, target, known)
+                val values = translateValues(p0, target, known)
+                update { p ->
+                    p.copy(
+                        message = p.message.copy(
+                            language = target,
+                            body = body,
+                            edited = true,
+                            original = source,
+                            originalLanguage = from,
+                            translations = if (target == from) p.message.translations else p.message.translations + (target to body),
+                        ),
+                        tagTranslations = p.tagTranslations + (target to values),
+                    )
                 }
-                update { p -> p.copy(message = p.message.copy(language = target, body = newBody, edited = true), tagValues = p.tagValues + newValues) }
                 bumpEdits()
-                message(t("Message translated to ${target.native}. Please read it once and fix any words.", "संदेश का ${target.native} में अनुवाद हुआ। एक बार पढ़कर कोई शब्द ठीक कर लें।", "સંદેશનો ${target.native} માં અનુવાદ થયો. એક વાર વાંચીને કોઈ શબ્દ સુધારી લો."), t("Undo", "वापस लें", "પાછું લો")) {
-                    update { p -> p.copy(message = p0.message, tagValues = p0.tagValues) }
-                    bumpEdits()
-                }
+                message(t("Message translated to ${target.native}. Your original is kept; tap ${from.native} to see it.", "संदेश का ${target.native} में अनुवाद हुआ। आपका मूल संदेश सुरक्षित है; देखने के लिए ${from.native} दबाएँ।", "સંદેશનો ${target.native} માં અનુવાદ થયો. તમારો મૂળ સંદેશ સાચવેલો છે; જોવા ${from.native} દબાવો."))
+            } catch (e: TranslationCheckFailed) {
+                message(t("This message couldn't be translated reliably, so it wasn't changed. ${e.message}", "यह संदेश भरोसे से अनुवाद नहीं हो पाया, इसलिए बदला नहीं गया।", "આ સંદેશનો ભરોસાપાત્ર અનુવાદ ન થઈ શક્યો, એટલે બદલ્યો નથી."))
             } catch (e: Exception) {
                 message(t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો."))
             } finally {
@@ -454,36 +480,48 @@ class AppController(private val app: Application) {
         }
     }
 
+    /** The tag values in [target], each translated from what the host typed. */
+    private suspend fun translateValues(p: Project, target: Lang, known: Set<String>): Map<String, String> =
+        p.tagValues.filter { (k, v) ->
+            v.isNotBlank() && !(k == "date" && ProjectLogic.cleanDate(v) != null) && MessageTranslate.languageOf(v, target) != target
+        }.mapValues { (_, v) ->
+            if (target != Lang.EN && MessageTranslate.looksLikeNames(v)) Translit.toScript(v, target)
+            else translate(v, MessageTranslate.languageOf(v, target), target, known)
+        }
+
+    private suspend fun translate(text: String, from: Lang, to: Lang, known: Set<String>): String =
+        MessageTranslator.translate(text, from, to, known) { OnDeviceTranslator.translate(it, from, to) }
+
     /**
-     * One guest's message in [target], for their edit screen. An unchanged message is rebuilt from
-     * the template in that language (their name spelled, the date written in it); a message edited
-     * for them is translated as it is. [onDone] gets null when translating failed.
+     * One guest's message in [target], for their edit screen, made from [source] (the text as the
+     * host last wrote it there, never a translation of it). An unchanged message is rebuilt from
+     * the original template in that language. [onDone] gets the text, or null and why it failed.
      */
-    fun translateGuestMessage(guest: Guest, current: String, target: Lang, onDone: (String?) -> Unit) {
+    fun translateGuestMessage(guest: Guest, source: String, target: Lang, onDone: (String?, String?) -> Unit) {
         viewModelScope.launch {
             val p = _project.value
             val known = knownNames(p)
-            val out = try {
-                if (current == ProjectLogic.templateMessageFor(p, guest)) {
-                    val body = p.message.body
-                    val from = MessageTranslate.scriptOf(body.replace(Templates.TOKEN, ""))
-                    val newBody = if (from == target) body else translateBody(body, from, target, known)
-                    val values = p.tagValues.mapValues { (k, v) ->
-                        when {
-                            v.isBlank() || (k == "date" && ProjectLogic.cleanDate(v) != null) || MessageTranslate.scriptOf(v) == target -> v
-                            target != Lang.EN && MessageTranslate.looksLikeNames(v) -> Translit.toScript(v, target)
-                            else -> translateTexts(listOf(v), MessageTranslate.scriptOf(v), target, known).single()
-                        }
+            try {
+                val out = if (source == ProjectLogic.templateMessageFor(p, guest)) {
+                    val shown = ProjectLogic.storedVersion(p, target) ?: run {
+                        val m = p.message
+                        val original = m.original ?: m.body
+                        val from = if (m.original != null) m.originalLanguage else MessageTranslate.languageOf(original, m.language)
+                        val body = if (from == target) original else translate(original, from, target, known)
+                        p.copy(message = m.copy(language = target, body = body))
                     }
-                    ProjectLogic.templateMessageFor(p.copy(message = p.message.copy(language = target, body = newBody), tagValues = values), guest)
+                    val values = p.tagTranslations[target] ?: translateValues(p, target, known)
+                    ProjectLogic.templateMessageFor(shown.copy(tagTranslations = p.tagTranslations + (target to values)), guest)
                 } else {
-                    val from = MessageTranslate.scriptOf(current)
-                    if (from == target) current else translateBody(current, from, target, known)
+                    val from = MessageTranslate.languageOf(source, target)
+                    if (from == target) source else translate(source, from, target, known)
                 }
+                onDone(out, null)
+            } catch (e: TranslationCheckFailed) {
+                onDone(null, e.message)
             } catch (e: Exception) {
-                null
+                onDone(null, null)
             }
-            onDone(out)
         }
     }
 
@@ -491,30 +529,6 @@ class AppController(private val app: Application) {
     private fun knownNames(p: Project): Set<String> =
         p.guests.flatMap { it.name.split(Regex("[^A-Za-z]+")) }.map { it.lowercase() }
             .filter { it.length > 1 && it !in MessageTranslate.NOT_NAMES }.toSet()
-
-    /** Translates a message, keeping {tags}, line breaks and emoji, with names spelled not translated. */
-    private suspend fun translateBody(body: String, from: Lang, to: Lang, known: Set<String>): String {
-        val pieces = MessageTranslate.pieces(body)
-        val words = pieces.filter { it.translate }.map { it.text }
-        return MessageTranslate.join(pieces, translateTexts(words, from, to, known))
-    }
-
-    /**
-     * Translates texts with their names kept out of the translator and spelled in [to]'s letters.
-     * If the translator loses a name, that text is translated again without the protection.
-     */
-    private suspend fun translateTexts(texts: List<String>, from: Lang, to: Lang, known: Set<String>): List<String> {
-        if (from == to || texts.isEmpty()) return texts
-        val prot = texts.map { if (to != Lang.EN) MessageTranslate.protectNames(it, known) else MessageTranslate.Protected(it, emptyList()) }
-        val out = OnDeviceTranslator.translate(prot.map { it.text }, from, to)
-        val result = out.indices.map { i -> MessageTranslate.restoreNames(out[i], prot[i].names, to) }.toMutableList()
-        val lost = result.indices.filter { result[it] == null }
-        if (lost.isNotEmpty()) {
-            val again = OnDeviceTranslator.translate(lost.map { texts[it] }, from, to)
-            lost.forEachIndexed { j, i -> result[i] = again[j] }
-        }
-        return result.map { it!! }
-    }
 
     // ---------- Sending ----------
 
@@ -755,7 +769,10 @@ class AppController(private val app: Application) {
 
     // ---------- Message tags ----------
 
-    fun setTagValue(key: String, value: String) = update { p -> p.copy(tagValues = p.tagValues + (key to value)) }
+    /** The host typed a tag's value: it's the new original, so its old translations are dropped. */
+    fun setTagValue(key: String, value: String) = update { p ->
+        p.copy(tagValues = p.tagValues + (key to value), tagTranslations = p.tagTranslations.mapValues { (_, m) -> m - key })
+    }
 
     fun sendTestCard(number: String, onReady: (File, String?) -> Unit) {
         settings.ownNumber = number

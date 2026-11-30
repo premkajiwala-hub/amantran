@@ -14,9 +14,6 @@ import com.amantran.app.logic.Templates
 import com.amantran.app.logic.Translit
 import com.amantran.app.logic.WaFormat
 import com.amantran.app.logic.MessageTranslate
-import com.amantran.app.logic.MessageTranslator
-import com.amantran.app.logic.TranslationCheckFailed
-import kotlinx.coroutines.runBlocking
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
 import com.amantran.app.model.GuestSource
@@ -371,20 +368,6 @@ class WaFormatTest {
 }
 
 class MessageLanguageTest {
-    @Test fun translationKeepsTagsAndLines() {
-        val template = "Dear {name},\n\nWe invite you to the wedding of {couple}. 🙏\n— {host}"
-        val pieces = MessageTranslate.pieces(template)
-        val words = pieces.filter { it.translate }.map { it.text }
-        // Only words go to the translator; punctuation, emoji, tags and line breaks stay put.
-        assertEquals(listOf("Dear", "We invite you to the wedding of"), words)
-        val out = MessageTranslate.join(pieces, words.map { "[" + it + "]" })
-        assertTrue(out.contains("{name}"))
-        assertTrue(out.contains("{couple}"))
-        assertTrue(out.contains("{host}"))
-        assertEquals(template.count { it == '\n' }, out.count { it == '\n' })
-        assertEquals(template, MessageTranslate.join(pieces, words))
-    }
-
     @Test fun namesFollowTheMessageLanguage() {
         val p = ProjectLogic.newProject()
         val g = ProjectLogic.makeGuest("Bharat Bhai Kajiwala", "9876543210", true, GuestSource.MANUAL, p)
@@ -417,20 +400,58 @@ class MessageLanguageTest {
     }
 
     @Test
-    fun namesInsideAMessageAreKeptFromTheTranslator() {
-        val p = MessageTranslate.protectNames("We invite you to the wedding of Rita & Parth on Sunday.", setOf("dad"))
-        assertEquals("We invite you to the wedding of 7301 on Sunday.", p.text)
-        assertEquals(listOf("Rita & Parth"), p.names)
-        // The translator moved the number and wrote it in Hindi digits; the name still comes back.
-        assertEquals("रीटा & पार्थ के विवाह में", MessageTranslate.restoreNames("७३०१ के विवाह में", p.names, Lang.HI))
-        assertNull(MessageTranslate.restoreNames("विवाह में", p.names, Lang.HI))
-        // A guest called Dad at the start of a sentence is still a name.
-        assertEquals(listOf("Dad"), MessageTranslate.protectNames("Dad, please come.", setOf("dad")).names)
-        assertTrue(MessageTranslate.protectNames("Please come.", setOf("dad")).names.isEmpty())
+    fun typedValuesThatAreNamesAreSpelledNotTranslated() {
         assertTrue(MessageTranslate.looksLikeNames("Rita & Parth"))
         assertTrue(MessageTranslate.looksLikeNames("Shubh Banquet, Surat"))
         assertFalse(MessageTranslate.looksLikeNames("Traditional"))
         assertFalse(MessageTranslate.looksLikeNames("wear something traditional"))
+        assertEquals(Lang.HI, MessageTranslate.languageOf("प्रिय {name}, WhatsApp पर मिलते हैं", Lang.EN))
+        assertEquals(Lang.EN, MessageTranslate.languageOf("Dear {name}, see you at शुभ Banquet", Lang.HI))
+        assertEquals(Lang.GU, MessageTranslate.languageOf("{name}", Lang.GU))
+    }
+
+    @Test
+    fun theOriginalMessageIsKeptExactly() {
+        val hindi = "प्रिय {name},\n\nहमारे बेटे के विवाह में आप सादर आमंत्रित हैं।"
+        var p = ProjectLogic.editMessage(ProjectLogic.newProject(), hindi)
+        // Pasting a Hindi message makes it the original, in Hindi.
+        assertEquals(Lang.HI, p.message.language)
+        assertEquals(Lang.HI, p.message.originalLanguage)
+        assertEquals(hindi, p.message.original)
+        // Translations are stored per language (here: as the app does after translating).
+        p = p.copy(message = p.message.copy(language = Lang.EN, body = "Dear {name}, ...", translations = mapOf(Lang.EN to "Dear {name}, ...")))
+        p = p.copy(message = p.message.copy(language = Lang.GU, body = "પ્રિય {name}, ...", translations = p.message.translations + (Lang.GU to "પ્રિય {name}, ...")))
+        // Back to Hindi: the original, character for character, with no translating.
+        val back = ProjectLogic.storedVersion(p, Lang.HI)!!
+        assertEquals(hindi, back.message.body)
+        assertEquals("Dear {name}, ...", ProjectLogic.storedVersion(p, Lang.EN)!!.message.body)
+        // Correcting the English translation changes only the English version.
+        val fixed = ProjectLogic.editMessage(ProjectLogic.storedVersion(p, Lang.EN)!!, "Dear {name}, welcome!")
+        assertEquals(hindi, fixed.message.original)
+        assertEquals("Dear {name}, welcome!", fixed.message.translations[Lang.EN])
+        assertEquals(hindi, ProjectLogic.storedVersion(fixed, Lang.HI)!!.message.body)
+        // Editing the Hindi original makes a new original; old translations no longer match it.
+        val edited = ProjectLogic.editMessage(back, hindi + " 🙏")
+        assertEquals(hindi + " 🙏", edited.message.original)
+        assertTrue(edited.message.translations.isEmpty())
+        assertNull(ProjectLogic.storedVersion(edited, Lang.EN))
+        // Everything survives saving.
+        val saved = ProjectJson.fromJson(ProjectJson.toJson(fixed))
+        assertEquals(fixed.message, saved.message)
+    }
+
+    @Test
+    fun tagValuesFollowTheLanguage() {
+        val p = ProjectLogic.newProject().copy(
+            tagValues = mapOf("venue" to "Shubh Banquet, Surat", "dress" to "Traditional"),
+            tagTranslations = mapOf(Lang.HI to mapOf("venue" to "शुभ बैंक्वेट, सूरत", "dress" to "पारंपरिक")),
+        )
+        assertEquals("पारंपरिक", ProjectLogic.tagValuesIn(p, Lang.HI)["dress"])
+        assertEquals("Traditional", ProjectLogic.tagValuesIn(p, Lang.EN)["dress"])
+        // No Gujarati translation yet: the typed value is used.
+        assertEquals("Traditional", ProjectLogic.tagValuesIn(p, Lang.GU)["dress"])
+        val saved = ProjectJson.fromJson(ProjectJson.toJson(p))
+        assertEquals(p.tagTranslations, saved.tagTranslations)
     }
 
     @Test

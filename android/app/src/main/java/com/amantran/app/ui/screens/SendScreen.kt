@@ -316,9 +316,13 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
     val extras = remember(guest.id) { mutableStateListOf<TextSlot>().apply { addAll(guest.extraSlots) } }
     var selectedSlot by remember(guest.id) { mutableStateOf(project.nameSlot?.id ?: project.slots.firstOrNull()?.id) }
     var message by remember(guest.id) { mutableStateOf(TextFieldValue(ProjectLogic.messageFor(project, guest))) }
+    // What the host last wrote here: every language is translated from this, never from a
+    // translation, and choosing its own language shows it exactly as written.
+    var source by remember(guest.id) { mutableStateOf(message.text) }
     var translatedTo by remember(guest.id) { mutableStateOf<Lang?>(null) }
     var translating by remember(guest.id) { mutableStateOf(false) }
     var translateFailed by remember(guest.id) { mutableStateOf(false) }
+    var unreliable by remember(guest.id) { mutableStateOf(false) }
 
     fun edited(): Guest = guest.copy(
         cardOverrides = project.slots.mapNotNull { s ->
@@ -449,15 +453,22 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                         Text(t("Translate for this guest", "इस मेहमान के लिए अनुवाद करें", "આ મહેમાન માટે અનુવાદ કરો"), style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Lang.entries.forEach { lang ->
+                                val ownLang = com.amantran.app.logic.MessageTranslate.languageOf(source, project.message.language)
                                 FilterChip(
-                                    selected = translatedTo == lang,
+                                    selected = (translatedTo ?: ownLang) == lang,
                                     enabled = !translating,
                                     onClick = {
-                                        translating = true
                                         translateFailed = false
-                                        vm.translateGuestMessage(guest, message.text, lang) { out ->
-                                            translating = false
-                                            if (out == null) translateFailed = true else { message = TextFieldValue(out); translatedTo = lang }
+                                        unreliable = false
+                                        if (lang == ownLang) {
+                                            message = TextFieldValue(source)
+                                            translatedTo = null
+                                        } else {
+                                            translating = true
+                                            vm.translateGuestMessage(guest, source, lang) { out, why ->
+                                                translating = false
+                                                if (out == null) { translateFailed = true; unreliable = why != null } else { message = TextFieldValue(out); translatedTo = lang }
+                                            }
                                         }
                                     },
                                     label = { Text(lang.native) },
@@ -466,14 +477,19 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                             if (translating) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         }
                         Text(
-                            if (translateFailed) t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો.")
+                            if (translateFailed && unreliable) t("This message couldn't be translated reliably, so it wasn't changed.", "यह संदेश भरोसे से अनुवाद नहीं हो पाया, इसलिए बदला नहीं गया।", "આ સંદેશનો ભરોસાપાત્ર અનુવાદ ન થઈ શક્યો, એટલે બદલ્યો નથી.")
+                            else if (translateFailed) t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો.")
                             else t("Only this guest's message changes. Their name is spelled, not translated.", "सिर्फ़ इस मेहमान का संदेश बदलेगा। उनका नाम अनुवाद नहीं, वैसे ही लिखा जाएगा।", "ફક્ત આ મહેમાનનો સંદેશ બદલાશે. તેમનું નામ અનુવાદ નહીં, એમ જ લખાશે."),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (translateFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FormattedMessageField(value = message, onChange = { message = it })
+                        FormattedMessageField(value = message, onChange = { message = it; if (it.text != source && translatedTo == null) source = it.text })
                         MessageBubble(message.text)
-                        OutlinedButton(onClick = { message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest)); translatedTo = null }) {
+                        OutlinedButton(onClick = {
+                            message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest))
+                            source = message.text
+                            translatedTo = null
+                        }) {
                             Text(t("Reset message to the template", "संदेश को मूल रूप पर लौटाएँ", "સંદેશને મૂળ રૂપ પર પાછો લાવો"))
                         }
                     }

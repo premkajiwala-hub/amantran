@@ -1,5 +1,6 @@
 package com.amantran.app.data
 
+import com.amantran.app.logic.MessageTranslate
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
 import com.amantran.app.model.CardInfo
@@ -46,7 +47,17 @@ object ProjectJson {
         put("cardLanguage", p.cardLanguage.code)
         put("tagValues", JSONObject(p.tagValues as Map<*, *>))
         put("guests", JSONArray().apply { p.guests.forEach { put(guestJson(it)) } })
-        put("message", JSONObject().put("language", p.message.language.code).put("body", p.message.body).put("edited", p.message.edited))
+        put("message", JSONObject().apply {
+            put("language", p.message.language.code)
+            put("body", p.message.body)
+            put("edited", p.message.edited)
+            put("original", p.message.original ?: JSONObject.NULL)
+            put("originalLanguage", p.message.originalLanguage.code)
+            put("translations", JSONObject().apply { p.message.translations.forEach { (l, t) -> put(l.code, t) } })
+        })
+        put("tagTranslations", JSONObject().apply {
+            p.tagTranslations.forEach { (l, m) -> put(l.code, JSONObject(m as Map<*, *>)) }
+        })
         put("whatsappPackage", p.whatsappPackage)
     }.toString()
 
@@ -98,8 +109,24 @@ object ProjectJson {
         }?.takeIf { it.width > 0 && it.height > 0 }
         val message = o.optJSONObject("message")?.let {
             val lang = Lang.of(it.strOrNull("language"))
-            MessageSettings(lang, it.strOrNull("body") ?: Templates.DEFAULTS.getValue(lang), it.optBoolean("edited"))
+            val body = it.strOrNull("body") ?: Templates.DEFAULTS.getValue(lang)
+            val edited = it.optBoolean("edited")
+            // Older lists didn't keep the original: the message as it is now becomes the original.
+            val original = it.strOrNull("original") ?: if (edited) body else null
+            MessageSettings(
+                language = lang,
+                body = body,
+                edited = edited,
+                original = original,
+                originalLanguage = it.strOrNull("originalLanguage")?.let(Lang::of) ?: original?.let { o -> MessageTranslate.languageOf(o, lang) } ?: lang,
+                translations = it.optJSONObject("translations")?.let { t ->
+                    Lang.entries.mapNotNull { l -> t.strOrNull(l.code)?.let { l to it } }.toMap()
+                } ?: emptyMap(),
+            )
         } ?: defaults.message
+        val tagTranslations = o.optJSONObject("tagTranslations")?.let { t ->
+            Lang.entries.mapNotNull { l -> t.optJSONObject(l.code)?.let { m -> l to m.keys().asSequence().associateWith { m.optString(it) } } }.toMap()
+        } ?: emptyMap()
         val version = o.optInt("version", 1)
         // "Persons invited" boxes followed guest groups, which are gone; they're dropped.
         val slots = o.optJSONArray("slots")?.objects()?.filter { it.strOrNull("kind") != "PERSONS" }?.map(::slotFrom) ?: emptyList()
@@ -128,6 +155,7 @@ object ProjectJson {
             cardLanguage = Lang.of(o.strOrNull("cardLanguage")),
             guests = guests,
             tagValues = tagValues,
+            tagTranslations = tagTranslations,
             message = message,
             whatsappPackage = o.strOrNull("whatsappPackage") ?: Project.WHATSAPP,
         )

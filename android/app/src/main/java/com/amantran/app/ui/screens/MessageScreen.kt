@@ -76,11 +76,7 @@ fun MessageScreen(vm: AppController, project: Project) {
     var translateTo by remember { mutableStateOf<Lang?>(null) }
     val sampleGuest = project.guests.firstOrNull() ?: ProjectLogic.sampleGuest(project)
 
-    fun loadTemplate(lang: Lang, simple: Boolean) {
-        val body = (if (simple) Templates.SIMPLE else Templates.DEFAULTS).getValue(lang)
-        vm.update { p -> p.copy(message = p.message.copy(language = lang, body = body, edited = false)) }
-        vm.bumpEdits()
-    }
+    fun loadTemplate(lang: Lang) = vm.useReadyMade(lang)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -93,12 +89,26 @@ fun MessageScreen(vm: AppController, project: Project) {
                         selected = project.message.language == lang,
                         onClick = {
                             if (lang == project.message.language) return@FilterChip
-                            // The host's own words are translated; the ready-made message is swapped.
-                            if (project.message.edited) translateTo = lang else loadTemplate(lang, simple = false)
+                            // A ready-made message is swapped for that language's; the host's own is
+                            // shown as written (its own language) or as translated before, else translated.
+                            when {
+                                !project.message.edited -> loadTemplate(lang)
+                                vm.showStoredLanguage(lang) -> Unit
+                                else -> translateTo = lang
+                            }
                         },
                         label = { Text(lang.native) },
                     )
                 }
+            }
+            val m = project.message
+            if (m.edited && m.original != null) {
+                Text(
+                    if (m.language == m.originalLanguage) t("This is your message as you wrote it. Other languages are translated from it.", "यह आपका संदेश है, जैसा आपने लिखा। दूसरी भाषाएँ इसी से अनुवाद होती हैं।", "આ તમારો સંદેશ છે, જેમ તમે લખ્યો. બીજી ભાષાઓ તેમાંથી અનુવાદ થાય છે.")
+                    else t("Translated from your ${m.originalLanguage.english} message. Tap ${m.originalLanguage.native} to see it exactly as you wrote it.", "आपके ${m.originalLanguage.native} संदेश से अनुवाद। जैसा आपने लिखा वैसा देखने के लिए ${m.originalLanguage.native} दबाएँ।", "તમારા ${m.originalLanguage.native} સંદેશમાંથી અનુવાદ. જેમ લખ્યો તેમ જોવા ${m.originalLanguage.native} દબાવો."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -119,7 +129,7 @@ fun MessageScreen(vm: AppController, project: Project) {
             onDismissRequest = { translateTo = null },
             title = { Text(t("Switch to ${lang.native}?", "${lang.native} पर जाएँ?", "${lang.native} પર જવું?")) },
             text = {
-                Text(t("Translate the message you wrote into ${lang.english}, or start from the ready-made ${lang.english} message. Guests' names are written in ${lang.native} too.", "अपने लिखे संदेश का ${lang.native} में अनुवाद करें, या तैयार ${lang.native} संदेश से शुरू करें। मेहमानों के नाम भी ${lang.native} में लिखे जाएँगे।", "તમારા લખેલા સંદેશનો ${lang.native} માં અનુવાદ કરો, અથવા તૈયાર ${lang.native} સંદેશથી શરૂ કરો. મહેમાનોનાં નામ પણ ${lang.native} માં લખાશે."))
+                Text(t("Translate your message into ${lang.english} (your original stays exactly as you wrote it), or start from the ready-made ${lang.english} message. Guests' names are written in ${lang.native} too.", "अपने संदेश का ${lang.native} में अनुवाद करें (आपका मूल संदेश वैसा ही रहेगा), या तैयार ${lang.native} संदेश से शुरू करें। मेहमानों के नाम भी ${lang.native} में लिखे जाएँगे।", "તમારા સંદેશનો ${lang.native} માં અનુવાદ કરો (તમારો મૂળ સંદેશ એમ જ રહેશે), અથવા તૈયાર ${lang.native} સંદેશથી શરૂ કરો. મહેમાનોનાં નામ પણ ${lang.native} માં લખાશે."))
             },
             confirmButton = { TextButton(onClick = { translateTo = null; vm.translateMessage(lang) }) { Text(t("Translate mine", "मेरा अनुवाद करें", "મારો અનુવાદ કરો")) } },
             dismissButton = {
@@ -127,7 +137,7 @@ fun MessageScreen(vm: AppController, project: Project) {
                     TextButton(onClick = { translateTo = null }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) }
                     TextButton(onClick = {
                         translateTo = null
-                        loadTemplate(lang, simple = false)
+                        loadTemplate(lang)
                     }) { Text(t("Ready-made", "तैयार वाला", "તૈયાર")) }
                 }
             },
@@ -146,7 +156,7 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
 
     fun push(v: TextFieldValue) {
         field = v
-        vm.update { p -> p.copy(message = p.message.copy(body = v.text, edited = true)) }
+        vm.editMessage(v.text)
     }
 
     fun insertTag(key: String) {
@@ -174,9 +184,7 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
             AssistChip(onClick = { addingOwn = true }, label = { Text(t("Your own", "अपना", "પોતાનું")) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) })
         }
         TextButton(onClick = {
-            val lang = project.message.language
-            vm.update { p -> p.copy(message = p.message.copy(body = Templates.DEFAULTS.getValue(lang), edited = false)) }
-            vm.bumpEdits()
+            vm.useReadyMade(project.message.language)
         }) { Text(t("Reset to the ready-made message", "तैयार संदेश पर लौटें", "તૈયાર સંદેશ પર પાછા જાઓ")) }
     }
 

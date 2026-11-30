@@ -101,9 +101,49 @@ object ProjectLogic {
         if (lang == Lang.EN) guest.name
         else guest.nativeNames[lang]?.takeIf { it.isNotBlank() } ?: Translit.toScript(guest.name, lang)
 
+    /** The tag values for a message in [lang]: what the host typed, or its translation. */
+    fun tagValuesIn(project: Project, lang: Lang): Map<String, String> {
+        val translated = project.tagTranslations[lang].orEmpty()
+        return project.tagValues.mapValues { (k, v) ->
+            if (v.isBlank() || MessageTranslate.languageOf(v, lang) == lang) v else translated[k] ?: v
+        }
+    }
+
+    /**
+     * The host typed or pasted [text] into the message box. Typing in the original's language,
+     * or writing in another language altogether, makes it the new original (older translations
+     * no longer match it and are dropped). Correcting a translation changes only that translation.
+     */
+    fun editMessage(project: Project, text: String): Project {
+        val m = project.message
+        val lang = MessageTranslate.languageOf(text, m.language)
+        val correctingTranslation = m.edited && m.original != null && m.language != m.originalLanguage && lang == m.language
+        val message = if (correctingTranslation) {
+            m.copy(body = text, translations = m.translations + (m.language to text))
+        } else {
+            MessageSettings(language = lang, body = text, edited = true, original = text, originalLanguage = lang)
+        }
+        return project.copy(message = message)
+    }
+
+    /**
+     * Shows the message in [lang] if it needs no translating: the original in its own language,
+     * or a translation made before. Null when it has to be translated first.
+     */
+    fun storedVersion(project: Project, lang: Lang): Project? {
+        val m = project.message
+        val original = m.original ?: return null
+        val text = if (lang == m.originalLanguage) original else m.translations[lang] ?: return null
+        return project.copy(message = m.copy(language = lang, body = text))
+    }
+
+    /** A ready-made message in [lang], replacing the host's own. */
+    fun readyMade(project: Project, lang: Lang, simple: Boolean = false): Project =
+        project.copy(message = MessageSettings(lang, (if (simple) Templates.SIMPLE else Templates.DEFAULTS).getValue(lang)))
+
     fun messageVars(project: Project, guest: Guest): Map<String, String> {
         val lang = project.message.language
-        val values = project.tagValues
+        val values = tagValuesIn(project, lang)
         return values + mapOf(
             "name" to nameIn(guest, lang),
             // A date picked from the calendar is written in the message's language.

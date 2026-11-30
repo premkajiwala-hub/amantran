@@ -166,10 +166,23 @@ data class Guest(
 /** Where a text box sits on one guest's card when moved for them alone; fractions, as in [TextSlot]. */
 data class SlotTweak(val x: Float, val y: Float, val width: Float, val size: Float)
 
+/**
+ * The message sent with every card. The host's own message is kept exactly as written in
+ * [original] (in [originalLanguage]); each other language has its own translation in
+ * [translations], always made from the original, never from another translation. Switching
+ * languages shows the stored version, so going back to the original language shows the host's
+ * words character for character. Only the host's own edits change the original.
+ */
 data class MessageSettings(
+    /** The language shown and sent. */
     val language: Lang = Lang.EN,
+    /** The message shown and sent, in [language]. */
     val body: String,
+    /** True once the host wrote or changed the message (it's not a ready-made one). */
     val edited: Boolean = false,
+    val original: String? = null,
+    val originalLanguage: Lang = language,
+    val translations: Map<Lang, String> = emptyMap(),
 )
 
 data class Project(
@@ -180,8 +193,10 @@ data class Project(
     val slots: List<TextSlot> = emptyList(),
     val cardLanguage: Lang = Lang.EN,
     val guests: List<Guest> = emptyList(),
-    /** Values the host gave for the message's {tags}, e.g. "couple" -> "Rita & Parth". */
+    /** Values the host gave for the message's {tags}, e.g. "couple" -> "Rita & Parth", as typed. */
     val tagValues: Map<String, String> = emptyMap(),
+    /** Those values translated into each language, made from what the host typed. */
+    val tagTranslations: Map<Lang, Map<String, String>> = emptyMap(),
     val message: MessageSettings,
     val whatsappPackage: String = WHATSAPP,
 ) {
