@@ -14,6 +14,9 @@ import com.amantran.app.logic.Templates
 import com.amantran.app.logic.Translit
 import com.amantran.app.logic.WaFormat
 import com.amantran.app.logic.MessageTranslate
+import com.amantran.app.logic.MessageTranslator
+import com.amantran.app.logic.TranslationCheckFailed
+import kotlinx.coroutines.runBlocking
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
 import com.amantran.app.model.GuestSource
@@ -439,3 +442,4 @@ class MessageLanguageTest {
         assertTrue(ProjectLogic.messageVars(gu, g)["date"]!!.contains("ડિસેમ્બર"))
     }
 }
+

@@ -64,6 +64,13 @@ object MessageTranslate {
         "i", "dear", "whatsapp", "please", "the", "a", "an", "we", "our", "you", "your", "with", "and", "to", "of", "on", "at", "in",
         "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        // Everyday invitation words that are often capitalised but should be translated.
+        "team", "family", "wedding", "reception", "ceremony", "engagement", "party", "birthday", "anniversary",
+        "dinner", "lunch", "breakfast", "function", "celebration", "invitation", "card", "date", "venue", "time",
+        "hall", "hotel", "garden", "lawn", "temple", "house", "home", "road", "street", "kindly", "regards",
+        "thanks", "thank", "love", "best", "warm", "warmest", "yours", "sincerely", "blessings", "rsvp", "no", "yes",
+        "this", "that", "these", "it", "he", "she", "they", "his", "her", "their", "my", "me", "us", "all", "everyone",
+        "hello", "hi", "namaste", "congratulations", "welcome", "join", "come", "see", "save", "note", "venue",
     )
 
     /** A text with its names swapped for numbers the translator leaves alone. */

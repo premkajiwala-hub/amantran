@@ -14,7 +14,7 @@ object Translit {
 
     private val VOWELS = mapOf(
         "aa" to Vowel("आ", "ा"), "ai" to Vowel("ऐ", "ै"), "au" to Vowel("औ", "ौ"),
-        "ee" to Vowel("ई", "ी"), "ii" to Vowel("ई", "ी"), "oo" to Vowel("ऊ", "ू"), "ou" to Vowel("औ", "ौ"),
+        "ee" to Vowel("ई", "ी"), "ea" to Vowel("ई", "ी"), "ii" to Vowel("ई", "ी"), "oo" to Vowel("ऊ", "ू"), "ou" to Vowel("औ", "ौ"),
         "a" to Vowel("अ", ""), "i" to Vowel("इ", "ि"), "u" to Vowel("उ", "ु"), "e" to Vowel("ए", "े"), "o" to Vowel("ओ", "ो"),
     )
 
@@ -39,7 +39,7 @@ object Translit {
         "dinesh" to "दिनेश", "rajesh" to "राजेश", "kajal" to "काजल", "krishna" to "कृष्णा", "amit" to "अमित", "anand" to "आनंद",
         "ajay" to "अजय", "vijay" to "विजय", "sanjay" to "संजय", "jay" to "जय", "bharat" to "भरत", "nayan" to "नयन", "parth" to "पार्थ",
         "rita" to "रीटा", "priya" to "प्रिया", "pooja" to "पूजा", "neha" to "नेहा", "kiran" to "किरण", "ravi" to "रवि", "hari" to "हरि",
-        "dev" to "देव", "prem" to "प्रेम", "raj" to "राज",
+        "dev" to "देव", "prem" to "प्रेम", "raj" to "राज", "amantran" to "आमंत्रण",
     )
 
     private val SUFFIXES = listOf("bhai", "ben", "kumar", "ji", "kaka", "masi")
