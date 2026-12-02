@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.amantran.app.ui.theme.Palette
 import androidx.compose.material3.CircularProgressIndicator
 import com.amantran.app.model.Lang
+import com.amantran.app.model.MessageSettings
 
 import android.content.Intent
 import android.net.Uri
@@ -81,6 +82,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.amantran.app.logic.MessageTranslate
+import com.amantran.app.logic.MessageVersions
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.model.Guest
 import com.amantran.app.model.Project
@@ -316,13 +319,37 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
     val extras = remember(guest.id) { mutableStateListOf<TextSlot>().apply { addAll(guest.extraSlots) } }
     var selectedSlot by remember(guest.id) { mutableStateOf(project.nameSlot?.id ?: project.slots.firstOrNull()?.id) }
     var message by remember(guest.id) { mutableStateOf(TextFieldValue(ProjectLogic.messageFor(project, guest))) }
-    // What the host last wrote here: every language is translated from this, never from a
-    // translation, and choosing its own language shows it exactly as written.
-    var source by remember(guest.id) { mutableStateOf(message.text) }
-    var translatedTo by remember(guest.id) { mutableStateOf<Lang?>(null) }
+    // The text as the host last wrote it here and its translations, kept the same way as the main
+    // message: every language is made from what they wrote, never from a translation.
+    var versions by remember(guest.id) {
+        mutableStateOf(MessageVersions.own(message.text, MessageTranslate.languageOf(message.text, project.message.language)))
+    }
+    var askAbout by remember(guest.id) { mutableStateOf<Lang?>(null) }
     var translating by remember(guest.id) { mutableStateOf(false) }
     var translateFailed by remember(guest.id) { mutableStateOf(false) }
     var unreliable by remember(guest.id) { mutableStateOf(false) }
+
+    fun show(v: MessageSettings) {
+        versions = v
+        message = TextFieldValue(v.body)
+    }
+
+    /** Shows this guest's message in [lang]: as written, as translated before, or translated now. */
+    fun goTo(lang: Lang) {
+        translateFailed = false
+        unreliable = false
+        val from = versions
+        MessageVersions.stored(from, lang)?.let { show(it); return }
+        translating = true
+        vm.translateGuestMessage(guest, from.original.orEmpty(), lang) { out, why ->
+            translating = false
+            when {
+                out == null -> { translateFailed = true; unreliable = why != null }
+                // Written in meanwhile: this translation is of the old text.
+                versions == from -> show(MessageVersions.withTranslation(from, lang, out))
+            }
+        }
+    }
 
     fun edited(): Guest = guest.copy(
         cardOverrides = project.slots.mapNotNull { s ->
@@ -361,6 +388,16 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
         )
         extras += slot
         selectedSlot = slot.id
+    }
+
+    askAbout?.let { lang ->
+        ChangedTranslationDialog(
+            shown = versions.language,
+            original = versions.originalLanguage,
+            onNew = { askAbout = null; versions = MessageVersions.asNewMessage(versions); goTo(lang) },
+            onCorrection = { askAbout = null; versions = MessageVersions.asCorrection(versions); goTo(lang) },
+            onDismiss = { askAbout = null },
+        )
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -453,22 +490,14 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                         Text(t("Translate for this guest", "इस मेहमान के लिए अनुवाद करें", "આ મહેમાન માટે અનુવાદ કરો"), style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Lang.entries.forEach { lang ->
-                                val ownLang = com.amantran.app.logic.MessageTranslate.languageOf(source, project.message.language)
                                 FilterChip(
-                                    selected = (translatedTo ?: ownLang) == lang,
+                                    selected = versions.language == lang,
                                     enabled = !translating,
                                     onClick = {
-                                        translateFailed = false
-                                        unreliable = false
-                                        if (lang == ownLang) {
-                                            message = TextFieldValue(source)
-                                            translatedTo = null
-                                        } else {
-                                            translating = true
-                                            vm.translateGuestMessage(guest, source, lang) { out, why ->
-                                                translating = false
-                                                if (out == null) { translateFailed = true; unreliable = why != null } else { message = TextFieldValue(out); translatedTo = lang }
-                                            }
+                                        if (lang != versions.language) when (MessageVersions.change(versions)) {
+                                            MessageVersions.Change.NEW_MESSAGE -> { versions = MessageVersions.asNewMessage(versions); goTo(lang) }
+                                            MessageVersions.Change.UNCLEAR -> askAbout = lang
+                                            else -> goTo(lang)
                                         }
                                     },
                                     label = { Text(lang.native) },
@@ -483,12 +512,11 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                             style = MaterialTheme.typography.bodySmall,
                             color = if (translateFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FormattedMessageField(value = message, onChange = { message = it; if (it.text != source && translatedTo == null) source = it.text })
+                        FormattedMessageField(value = message, onChange = { message = it; versions = MessageVersions.edit(versions, it.text) })
                         MessageBubble(message.text)
                         OutlinedButton(onClick = {
                             message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest))
-                            source = message.text
-                            translatedTo = null
+                            versions = MessageVersions.own(message.text, MessageTranslate.languageOf(message.text, project.message.language))
                         }) {
                             Text(t("Reset message to the template", "संदेश को मूल रूप पर लौटाएँ", "સંદેશને મૂળ રૂપ પર પાછો લાવો"))
                         }
