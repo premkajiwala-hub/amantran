@@ -54,6 +54,7 @@ object ProjectJson {
             put("original", p.message.original ?: JSONObject.NULL)
             put("originalLanguage", p.message.originalLanguage.code)
             put("translations", JSONObject().apply { p.message.translations.forEach { (l, t) -> put(l.code, t) } })
+            put("generated", JSONObject().apply { p.message.generated.forEach { (l, t) -> put(l.code, t) } })
         })
         put("tagTranslations", JSONObject().apply {
             p.tagTranslations.forEach { (l, m) -> put(l.code, JSONObject(m as Map<*, *>)) }
@@ -120,6 +121,9 @@ object ProjectJson {
                 original = original,
                 originalLanguage = it.strOrNull("originalLanguage")?.let(Lang::of) ?: original?.let { o -> MessageTranslate.languageOf(o, lang) } ?: lang,
                 translations = it.optJSONObject("translations")?.let { t ->
+                    Lang.entries.mapNotNull { l -> t.strOrNull(l.code)?.let { l to it } }.toMap()
+                } ?: emptyMap(),
+                generated = it.optJSONObject("generated")?.let { t ->
                     Lang.entries.mapNotNull { l -> t.strOrNull(l.code)?.let { l to it } }.toMap()
                 } ?: emptyMap(),
             )

@@ -15,6 +15,7 @@ import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.TranslationCheckFailed
 import com.amantran.app.logic.MessageTranslator
+import com.amantran.app.logic.MessageVersions
 import com.amantran.app.logic.Translit
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.Guest
@@ -433,6 +434,14 @@ class AppController(private val app: Application) {
         return true
     }
 
+    /**
+     * The host is leaving a translation they changed: their text is a new message (the translations
+     * of the old one are dropped) or a correction of the translation (the original stays).
+     */
+    fun settleMessage(newMessage: Boolean) = update { p ->
+        p.copy(message = if (newMessage) MessageVersions.asNewMessage(p.message) else MessageVersions.asCorrection(p.message))
+    }
+
     /** Replaces the host's message with the ready-made one in [lang]. */
     fun useReadyMade(lang: Lang) {
         update { ProjectLogic.readyMade(it, lang) }
@@ -449,22 +458,18 @@ class AppController(private val app: Application) {
         val m = p0.message
         val source = m.original ?: m.body
         val from = if (m.original != null) m.originalLanguage else MessageTranslate.languageOf(source, m.language)
+        val own = if (m.original != null) m else MessageVersions.own(source, from)
         viewModelScope.launch {
             _busy.value = t("Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB).", "आपके संदेश का ${target.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "તમારા સંદેશનો ${target.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
             try {
                 val known = knownNames(p0)
                 val body = if (from == target) source else translate(source, from, target, known)
                 val values = translateValues(p0, target, known)
+                // The message was changed meanwhile: this translation is of the old one.
+                if (_project.value.message != m) return@launch
                 update { p ->
                     p.copy(
-                        message = p.message.copy(
-                            language = target,
-                            body = body,
-                            edited = true,
-                            original = source,
-                            originalLanguage = from,
-                            translations = if (target == from) p.message.translations else p.message.translations + (target to body),
-                        ),
+                        message = if (target == from) own.copy(language = target, body = source) else MessageVersions.withTranslation(own, target, body),
                         tagTranslations = p.tagTranslations + (target to values),
                     )
                 }
@@ -499,7 +504,12 @@ class AppController(private val app: Application) {
      */
     fun translateGuestMessage(guest: Guest, source: String, target: Lang, onDone: (String?, String?) -> Unit) {
         viewModelScope.launch {
-            val p = _project.value
+            val shown0 = _project.value
+            // A message written over a translation is translated itself, not the one it replaced.
+            val p = when (MessageVersions.change(shown0.message)) {
+                MessageVersions.Change.NEW_MESSAGE, MessageVersions.Change.UNCLEAR -> shown0.copy(message = MessageVersions.asNewMessage(shown0.message))
+                else -> shown0
+            }
             val known = knownNames(p)
             try {
                 val out = if (source == ProjectLogic.templateMessageFor(p, guest)) {

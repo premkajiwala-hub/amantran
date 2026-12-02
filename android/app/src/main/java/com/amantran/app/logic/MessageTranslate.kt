@@ -20,7 +20,7 @@ object MessageTranslate {
      * the odd English word in a Hindi message don't count). [fallback] when it has no letters.
      */
     fun languageOf(text: String, fallback: Lang): Lang {
-        val bare = text.replace(Regex("\\{[a-z_][a-z0-9_]*\\}"), "")
+        val bare = text.replace(Regex("\\{[a-z_][a-z0-9_]*\\}|https?://\\S+"), "")
         var en = 0
         var hi = 0
         var gu = 0

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amantran.app.logic.MessageVersions
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
 import com.amantran.app.model.Guest
@@ -74,9 +75,15 @@ import com.amantran.app.ui.components.Section
 fun MessageScreen(vm: AppController, project: Project) {
     val edits by vm.edits.collectAsStateWithLifecycle()
     var translateTo by remember { mutableStateOf<Lang?>(null) }
+    var askAbout by remember { mutableStateOf<Lang?>(null) }
     val sampleGuest = project.guests.firstOrNull() ?: ProjectLogic.sampleGuest(project)
 
     fun loadTemplate(lang: Lang) = vm.useReadyMade(lang)
+
+    /** Shows the message in [lang] as it's stored, or offers to translate it. */
+    fun go(lang: Lang) {
+        if (!vm.showStoredLanguage(lang)) translateTo = lang
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -91,10 +98,12 @@ fun MessageScreen(vm: AppController, project: Project) {
                             if (lang == project.message.language) return@FilterChip
                             // A ready-made message is swapped for that language's; the host's own is
                             // shown as written (its own language) or as translated before, else translated.
-                            when {
-                                !project.message.edited -> loadTemplate(lang)
-                                vm.showStoredLanguage(lang) -> Unit
-                                else -> translateTo = lang
+                            if (!project.message.edited) loadTemplate(lang) else when (MessageVersions.change(project.message)) {
+                                // Written over a translation: it's the message now, so nothing
+                                // translated from the old one may show again.
+                                MessageVersions.Change.NEW_MESSAGE -> { vm.settleMessage(newMessage = true); go(lang) }
+                                MessageVersions.Change.UNCLEAR -> askAbout = lang
+                                else -> go(lang)
                             }
                         },
                         label = { Text(lang.native) },
@@ -104,7 +113,7 @@ fun MessageScreen(vm: AppController, project: Project) {
             val m = project.message
             if (m.edited && m.original != null) {
                 Text(
-                    if (m.language == m.originalLanguage) t("This is your message as you wrote it. Other languages are translated from it.", "यह आपका संदेश है, जैसा आपने लिखा। दूसरी भाषाएँ इसी से अनुवाद होती हैं।", "આ તમારો સંદેશ છે, જેમ તમે લખ્યો. બીજી ભાષાઓ તેમાંથી અનુવાદ થાય છે.")
+                    if (m.language == m.originalLanguage || MessageVersions.change(m) == MessageVersions.Change.NEW_MESSAGE) t("This is your message as you wrote it. Other languages are translated from it.", "यह आपका संदेश है, जैसा आपने लिखा। दूसरी भाषाएँ इसी से अनुवाद होती हैं।", "આ તમારો સંદેશ છે, જેમ તમે લખ્યો. બીજી ભાષાઓ તેમાંથી અનુવાદ થાય છે.")
                     else t("Translated from your ${m.originalLanguage.english} message. Tap ${m.originalLanguage.native} to see it exactly as you wrote it.", "आपके ${m.originalLanguage.native} संदेश से अनुवाद। जैसा आपने लिखा वैसा देखने के लिए ${m.originalLanguage.native} दबाएँ।", "તમારા ${m.originalLanguage.native} સંદેશમાંથી અનુવાદ. જેમ લખ્યો તેમ જોવા ${m.originalLanguage.native} દબાવો."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -112,7 +121,8 @@ fun MessageScreen(vm: AppController, project: Project) {
             }
         }
 
-        key(edits, project.message.language) {
+        // Not by language: typing in another script changes it, and the box must keep its cursor.
+        key(edits) {
             MessageEditor(vm, project, sampleGuest)
         }
 
@@ -122,6 +132,16 @@ fun MessageScreen(vm: AppController, project: Project) {
         ) {
             GuestPreview(vm, project, sampleGuest)
         }
+    }
+
+    askAbout?.let { lang ->
+        ChangedTranslationDialog(
+            shown = project.message.language,
+            original = project.message.originalLanguage,
+            onNew = { askAbout = null; vm.settleMessage(newMessage = true); go(lang) },
+            onCorrection = { askAbout = null; vm.settleMessage(newMessage = false); go(lang) },
+            onDismiss = { askAbout = null },
+        )
     }
 
     translateTo?.let { lang ->
@@ -143,6 +163,20 @@ fun MessageScreen(vm: AppController, project: Project) {
             },
         )
     }
+}
+
+/** Asked when the host changed a translation so much that it may be a new message. */
+@Composable
+fun ChangedTranslationDialog(shown: Lang, original: Lang, onNew: () -> Unit, onCorrection: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Is this a new message?", "क्या यह नया संदेश है?", "શું આ નવો સંદેશ છે?")) },
+        text = {
+            Text(t("You changed the ${shown.english} text. If it's a new message, the other languages will be translated from it. If you were correcting the translation, your ${original.english} message stays as it is.", "आपने ${shown.native} संदेश बदला है। अगर यह नया संदेश है, तो दूसरी भाषाएँ इसी से अनुवाद होंगी। अगर आप अनुवाद सुधार रहे थे, तो आपका ${original.native} संदेश वैसा ही रहेगा।", "તમે ${shown.native} સંદેશ બદલ્યો છે. જો આ નવો સંદેશ છે, તો બીજી ભાષાઓ તેમાંથી અનુવાદ થશે. જો તમે અનુવાદ સુધારતા હતા, તો તમારો ${original.native} સંદેશ એમ જ રહેશે."))
+        },
+        confirmButton = { TextButton(onClick = onNew) { Text(t("New message", "नया संदेश", "નવો સંદેશ")) } },
+        dismissButton = { TextButton(onClick = onCorrection) { Text(t("Just a correction", "सिर्फ़ सुधार", "ફક્ત સુધારો")) } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

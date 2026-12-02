@@ -183,6 +183,8 @@ data class MessageSettings(
     val original: String? = null,
     val originalLanguage: Lang = language,
     val translations: Map<Lang, String> = emptyMap(),
+    /** The translations as the translator gave them, to tell a corrected one from a new message. */
+    val generated: Map<Lang, String> = emptyMap(),
 )
 
 data class Project(
