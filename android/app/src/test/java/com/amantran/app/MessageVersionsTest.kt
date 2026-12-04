@@ -109,4 +109,32 @@ class MessageVersionsTest {
         assertNull(ProjectLogic.storedVersion(p, Lang.GU))
         assertEquals(newHindi, ProjectLogic.storedVersion(p, Lang.HI)!!.message.body)
     }
+
+    @Test fun tappingALanguageNeedsNoQuestion() {
+        val hiReady = com.amantran.app.model.MessageSettings(Lang.HI, com.amantran.app.logic.Templates.DEFAULTS.getValue(Lang.HI))
+        // A ready-made message becomes that language's ready-made one, with no translating.
+        assertEquals(com.amantran.app.logic.Templates.DEFAULTS.getValue(Lang.EN),
+            (MessageVersions.switchTo(hiReady, Lang.EN) as MessageVersions.Switch.Show).message.body)
+        val simple = com.amantran.app.model.MessageSettings(Lang.GU, com.amantran.app.logic.Templates.SIMPLE.getValue(Lang.GU), edited = true)
+        assertEquals(com.amantran.app.logic.Templates.SIMPLE.getValue(Lang.HI),
+            (MessageVersions.switchTo(simple, Lang.HI) as MessageVersions.Switch.Show).message.body)
+        // An empty box just changes language.
+        val empty = MessageVersions.switchTo(MessageVersions.own("", Lang.HI), Lang.GU) as MessageVersions.Switch.Show
+        assertEquals("" to Lang.GU, empty.message.body to empty.message.language)
+        // The host's own message is translated, or shown as stored.
+        val own = ProjectLogic.editMessage(ProjectLogic.newProject(), oldEnglish).message
+        assertEquals(MessageVersions.Switch.Translate, MessageVersions.switchTo(own, Lang.HI))
+        assertEquals(oldEnglish, (MessageVersions.switchTo(showingHindi().message, Lang.EN) as MessageVersions.Switch.Show).message.body)
+    }
+
+    @Test fun clearingAlsoForgetsTheOriginal() {
+        // What Clear leaves: an empty message that is its own original, in the same language.
+        val cleared = MessageVersions.own("", showingHindi().message.language)
+        val switched = MessageVersions.switchTo(cleared, Lang.EN) as MessageVersions.Switch.Show
+        assertEquals("", switched.message.body)
+        // Writing after clearing makes a new original; nothing of the old message comes back.
+        val written = MessageVersions.edit(switched.message, newHindi)
+        assertEquals(newHindi, written.original)
+        assertNull(MessageVersions.stored(written, Lang.GU))
+    }
 }

@@ -67,6 +67,24 @@ object MessageVersions {
         return m.copy(language = lang, body = text)
     }
 
+    /** What tapping a language does with the message in the box. */
+    sealed interface Switch {
+        /** Shown straight away: the box is empty, it's a ready-made message, or it's stored. */
+        data class Show(val message: MessageSettings) : Switch
+        /** The host's own message, not yet in that language: it has to be translated. */
+        data object Translate : Switch
+    }
+
+    /** True for a ready-made message the host hasn't changed. */
+    fun isReadyMade(m: MessageSettings): Boolean =
+        !m.edited || m.body == Templates.DEFAULTS[m.language] || m.body == Templates.SIMPLE[m.language]
+
+    fun switchTo(m: MessageSettings, lang: Lang): Switch = when {
+        m.body.isBlank() -> Switch.Show(own("", lang))
+        isReadyMade(m) -> Switch.Show(MessageSettings(lang, (if (m.body == Templates.SIMPLE[m.language]) Templates.SIMPLE else Templates.DEFAULTS).getValue(lang)))
+        else -> stored(m, lang)?.let { Switch.Show(it) } ?: Switch.Translate
+    }
+
     /** The host's own message, with nothing translated from it yet. */
     fun own(text: String, lang: Lang) = MessageSettings(language = lang, body = text, edited = true, original = text, originalLanguage = lang)
 

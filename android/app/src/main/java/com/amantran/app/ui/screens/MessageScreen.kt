@@ -74,16 +74,11 @@ import com.amantran.app.ui.components.Section
 @Composable
 fun MessageScreen(vm: AppController, project: Project) {
     val edits by vm.edits.collectAsStateWithLifecycle()
-    var translateTo by remember { mutableStateOf<Lang?>(null) }
     var askAbout by remember { mutableStateOf<Lang?>(null) }
+    val translating by vm.translating.collectAsStateWithLifecycle()
     val sampleGuest = project.guests.firstOrNull() ?: ProjectLogic.sampleGuest(project)
 
-    fun loadTemplate(lang: Lang) = vm.useReadyMade(lang)
-
-    /** Shows the message in [lang] as it's stored, or offers to translate it. */
-    fun go(lang: Lang) {
-        if (!vm.showStoredLanguage(lang)) translateTo = lang
-    }
+    fun go(lang: Lang) = vm.switchMessageLanguage(lang)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -93,12 +88,12 @@ fun MessageScreen(vm: AppController, project: Project) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Lang.entries.forEach { lang ->
                     FilterChip(
-                        selected = project.message.language == lang,
+                        selected = (translating ?: project.message.language) == lang,
                         onClick = {
-                            if (lang == project.message.language) return@FilterChip
-                            // A ready-made message is swapped for that language's; the host's own is
-                            // shown as written (its own language) or as translated before, else translated.
-                            if (!project.message.edited) loadTemplate(lang) else when (MessageVersions.change(project.message)) {
+                            if (lang == (translating ?: project.message.language)) return@FilterChip
+                            // An empty box or a ready-made message just switches; the host's own is shown
+                            // as written (its own language), as translated before, or translated now.
+                            if (MessageVersions.isReadyMade(project.message)) go(lang) else when (MessageVersions.change(project.message)) {
                                 // Written over a translation: it's the message now, so nothing
                                 // translated from the old one may show again.
                                 MessageVersions.Change.NEW_MESSAGE -> { vm.settleMessage(newMessage = true); go(lang) }
@@ -123,7 +118,7 @@ fun MessageScreen(vm: AppController, project: Project) {
 
         // Not by language: typing in another script changes it, and the box must keep its cursor.
         key(edits) {
-            MessageEditor(vm, project, sampleGuest)
+            MessageEditor(vm, project, sampleGuest, translating)
         }
 
         Section(
@@ -141,26 +136,6 @@ fun MessageScreen(vm: AppController, project: Project) {
             onNew = { askAbout = null; vm.settleMessage(newMessage = true); go(lang) },
             onCorrection = { askAbout = null; vm.settleMessage(newMessage = false); go(lang) },
             onDismiss = { askAbout = null },
-        )
-    }
-
-    translateTo?.let { lang ->
-        AlertDialog(
-            onDismissRequest = { translateTo = null },
-            title = { Text(t("Switch to ${lang.native}?", "${lang.native} पर जाएँ?", "${lang.native} પર જવું?")) },
-            text = {
-                Text(t("Translate your message into ${lang.english} (your original stays exactly as you wrote it), or start from the ready-made ${lang.english} message. Guests' names are written in ${lang.native} too.", "अपने संदेश का ${lang.native} में अनुवाद करें (आपका मूल संदेश वैसा ही रहेगा), या तैयार ${lang.native} संदेश से शुरू करें। मेहमानों के नाम भी ${lang.native} में लिखे जाएँगे।", "તમારા સંદેશનો ${lang.native} માં અનુવાદ કરો (તમારો મૂળ સંદેશ એમ જ રહેશે), અથવા તૈયાર ${lang.native} સંદેશથી શરૂ કરો. મહેમાનોનાં નામ પણ ${lang.native} માં લખાશે."))
-            },
-            confirmButton = { TextButton(onClick = { translateTo = null; vm.translateMessage(lang) }) { Text(t("Translate mine", "मेरा अनुवाद करें", "મારો અનુવાદ કરો")) } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { translateTo = null }) { Text(t("Cancel", "रद्द करें", "રદ કરો")) }
-                    TextButton(onClick = {
-                        translateTo = null
-                        loadTemplate(lang)
-                    }) { Text(t("Ready-made", "तैयार वाला", "તૈયાર")) }
-                }
-            },
         )
     }
 }
@@ -181,7 +156,7 @@ fun ChangedTranslationDialog(shown: Lang, original: Lang, onNew: () -> Unit, onC
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Guest) {
+private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Guest, translating: Lang?) {
     var field by remember { mutableStateOf(TextFieldValue(project.message.body)) }
     // Picking a date: true when the {date} tag should also go into the message afterwards.
     var pickingDate by remember { mutableStateOf<Boolean?>(null) }
@@ -205,6 +180,10 @@ private fun MessageEditor(vm: AppController, project: Project, sampleGuest: Gues
         FormattedMessageField(
             value = field,
             onChange = ::push,
+            onClear = vm::clearMessage,
+            busy = translating?.let {
+                t("Translating into ${it.native}… The first time, the language downloads (about 30 MB).", "${it.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "${it.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
+            },
         )
         Text(t("Insert a tag where the cursor is", "कर्सर की जगह टैग डालें", "કર્સરની જગ્યાએ ટૅગ ઉમેરો"), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

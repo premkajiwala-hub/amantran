@@ -461,8 +461,10 @@ class AppController(private val app: Application) {
         val source = m.original ?: m.body
         val from = if (m.original != null) m.originalLanguage else MessageTranslate.languageOf(source, m.language)
         val own = if (m.original != null) m else MessageVersions.own(source, from)
-        viewModelScope.launch {
-            _busy.value = t("Translating your message to ${target.native}… The first time, this downloads the language (about 30 MB).", "आपके संदेश का ${target.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "તમારા સંદેશનો ${target.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
+        // Only the latest language tapped counts: an earlier translation still running is dropped.
+        translation?.cancel()
+        _translating.value = target
+        translation = viewModelScope.launch {
             try {
                 val known = knownNames(p0)
                 val body = if (from == target) source else translate(source, from, target, known)
@@ -477,14 +479,54 @@ class AppController(private val app: Application) {
                 }
                 bumpEdits()
                 spellGuestNames(target)
-                message(t("Message translated to ${target.native}. Your original is kept; tap ${from.native} to see it.", "संदेश का ${target.native} में अनुवाद हुआ। आपका मूल संदेश सुरक्षित है; देखने के लिए ${from.native} दबाएँ।", "સંદેશનો ${target.native} માં અનુવાદ થયો. તમારો મૂળ સંદેશ સાચવેલો છે; જોવા ${from.native} દબાવો."))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: TranslationCheckFailed) {
-                message(t("This message couldn't be translated reliably, so it wasn't changed. ${e.message}", "यह संदेश भरोसे से अनुवाद नहीं हो पाया, इसलिए बदला नहीं गया।", "આ સંદેશનો ભરોસાપાત્ર અનુવાદ ન થઈ શક્યો, એટલે બદલ્યો નથી."))
+                message(t("Couldn't translate this message reliably, so it's unchanged.", "यह संदेश ठीक से अनुवाद नहीं हो पाया, इसलिए नहीं बदला।", "આ સંદેશનો બરાબર અનુવાદ ન થયો, એટલે બદલ્યો નથી."))
             } catch (e: Exception) {
-                message(t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો."))
+                message(t("Couldn't translate. Check the internet (the first time downloads the language) and try again.", "अनुवाद नहीं हो पाया। इंटरनेट जाँचें (पहली बार भाषा डाउनलोड होती है) और फिर कोशिश करें।", "અનુવાદ ન થયો. ઇન્ટરનેટ તપાસો (પહેલી વાર ભાષા ડાઉનલોડ થાય છે) અને ફરી પ્રયત્ન કરો."))
             } finally {
-                _busy.value = null
+                if (translation == coroutineContext[Job]) _translating.value = null
             }
+        }
+    }
+
+    private var translation: Job? = null
+
+    /** The language the message is being translated into, or null. The message box shows it. */
+    private val _translating = MutableStateFlow<Lang?>(null)
+    val translating: StateFlow<Lang?> = _translating.asStateFlow()
+
+    /**
+     * The host tapped a language: an empty box just switches, a ready-made message becomes that
+     * language's ready-made one, and the host's own message is shown as stored or translated.
+     */
+    fun switchMessageLanguage(lang: Lang) {
+        val m = _project.value.message
+        if (lang == (_translating.value ?: m.language)) return
+        when (val s = MessageVersions.switchTo(m, lang)) {
+            is MessageVersions.Switch.Show -> {
+                translation?.cancel()
+                _translating.value = null
+                update { it.copy(message = s.message) }
+                bumpEdits()
+                spellGuestNames(lang)
+            }
+            MessageVersions.Switch.Translate -> translateMessage(lang)
+        }
+    }
+
+    /** Empties the message box; its original goes too. "Undo" puts everything back. */
+    fun clearMessage() {
+        val before = _project.value.message
+        if (before.body.isEmpty()) return
+        translation?.cancel()
+        _translating.value = null
+        update { it.copy(message = MessageVersions.own("", before.language)) }
+        bumpEdits()
+        message(t("Message cleared", "संदेश मिटाया गया", "સંદેશ સાફ કર્યો"), t("Undo", "वापस लें", "પાછું લો")) {
+            update { it.copy(message = before) }
+            bumpEdits()
         }
     }
 

@@ -3,6 +3,18 @@ package com.amantran.app.ui.components
 import com.amantran.app.model.t
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,21 +70,27 @@ private class WhatsAppLook(private val mark: Color, private val tag: Color, priv
     }
 }
 
-/** A message box with Bold / Italic / Strikethrough buttons for the selected words. */
+/**
+ * A message box with Bold / Italic / Strikethrough buttons for the selected words, and a Clear
+ * button when [onClear] is given. While [busy] says what's happening (translating), the box shows
+ * it and can't be changed.
+ */
 @Composable
 fun FormattedMessageField(
     value: TextFieldValue,
     onChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    onClear: (() -> Unit)? = null,
+    busy: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val look = remember(colors.primary) { WhatsAppLook(colors.outline, colors.primary, colors.primaryContainer.copy(alpha = 0.55f)) }
     var nothingSelected by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             WaFormat.Style.entries.forEach { style ->
-                FilledTonalButton(onClick = {
+                FilledTonalButton(enabled = busy == null, onClick = {
                     val edit = WaFormat.toggle(value.text, value.selection.start, value.selection.end, style)
                     nothingSelected = edit == null
                     if (edit != null) onChange(TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd)))
@@ -87,14 +105,44 @@ fun FormattedMessageField(
                     )
                 }
             }
+            if (onClear != null) {
+                Spacer(Modifier.weight(1f))
+                // Set apart from B / I / S: outlined, with its own icon and word.
+                OutlinedButton(
+                    onClick = onClear,
+                    enabled = value.text.isNotEmpty() && busy == null,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Icon(Icons.Filled.Clear, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(t("Clear", "मिटाएँ", "સાફ કરો"))
+                }
+            }
         }
-        OutlinedTextField(
-            value = value,
-            onValueChange = { nothingSelected = false; onChange(it) },
-            label = label?.let { { Text(it) } },
-            visualTransformation = look,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
-        )
+        Box {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { nothingSelected = false; if (busy == null) onChange(it) },
+                label = label?.let { { Text(it) } },
+                visualTransformation = look,
+                readOnly = busy != null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
+            )
+            if (busy != null) {
+                Box(
+                    Modifier.matchParentSize().padding(top = 8.dp).clip(RoundedCornerShape(8.dp))
+                        .background(colors.surface.copy(alpha = 0.82f))
+                        .clickable(enabled = true, onClick = {}),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(busy, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
         Text(
             if (nothingSelected) t("First select some words (press and hold a word), then tap B, I or S.", "पहले कुछ शब्द चुनें (शब्द को दबाकर रखें), फिर B, I या S दबाएँ।", "પહેલાં કેટલાક શબ્દ પસંદ કરો (શબ્દને દબાવી રાખો), પછી B, I કે S દબાવો.")
             else t("Select words, then tap B (bold), I (italic) or S (strikethrough). WhatsApp shows them the same way. WhatsApp has no underline.", "शब्द चुनें, फिर B (बोल्ड), I (तिरछा) या S (कटा हुआ) दबाएँ। WhatsApp में वैसे ही दिखेगा। WhatsApp में अंडरलाइन नहीं होती।", "શબ્દ પસંદ કરો, પછી B (બોલ્ડ), I (ત્રાંસું) કે S (છેકેલું) દબાવો. WhatsApp માં એમ જ દેખાશે. WhatsApp માં અન્ડરલાઇન નથી."),
