@@ -51,6 +51,9 @@ object Translit {
     private val LATIN_WORD = Regex("[A-Za-z]+")
     private val NO_ANUSVARA = setOf("y", "r", "l", "v", "w", "h", "n", "m")
 
+    /** True when [word] has a set spelling in the dictionary. */
+    fun knows(word: String): Boolean = WORDS.containsKey(word.lowercase())
+
     /** [text] with every English-letter word written in [lang]'s letters; other text is kept. */
     fun toScript(text: String, lang: Lang): String {
         if (lang == Lang.EN) return text

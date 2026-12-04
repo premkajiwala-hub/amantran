@@ -431,6 +431,7 @@ class AppController(private val app: Application) {
         val shown = ProjectLogic.storedVersion(_project.value, lang) ?: return false
         update { shown }
         bumpEdits()
+        spellGuestNames(lang)
         return true
     }
 
@@ -446,6 +447,7 @@ class AppController(private val app: Application) {
     fun useReadyMade(lang: Lang) {
         update { ProjectLogic.readyMade(it, lang) }
         bumpEdits()
+        spellGuestNames(lang)
     }
 
     /**
@@ -474,6 +476,7 @@ class AppController(private val app: Application) {
                     )
                 }
                 bumpEdits()
+                spellGuestNames(target)
                 message(t("Message translated to ${target.native}. Your original is kept; tap ${from.native} to see it.", "संदेश का ${target.native} में अनुवाद हुआ। आपका मूल संदेश सुरक्षित है; देखने के लिए ${from.native} दबाएँ।", "સંદેશનો ${target.native} માં અનુવાદ થયો. તમારો મૂળ સંદેશ સાચવેલો છે; જોવા ${from.native} દબાવો."))
             } catch (e: TranslationCheckFailed) {
                 message(t("This message couldn't be translated reliably, so it wasn't changed. ${e.message}", "यह संदेश भरोसे से अनुवाद नहीं हो पाया, इसलिए बदला नहीं गया।", "આ સંદેશનો ભરોસાપાત્ર અનુવાદ ન થઈ શક્યો, એટલે બદલ્યો નથી."))
@@ -531,6 +534,31 @@ class AppController(private val app: Application) {
                 onDone(null, e.message)
             } catch (e: Exception) {
                 onDone(null, null)
+            }
+        }
+    }
+
+    /**
+     * Asks the phone's translator how it spells each guest's name in [lang] and keeps the spellings
+     * that are the same name (it writes "Aakash" as "आकाश" where the rules give "आकश"). In the
+     * background; until then, and if there's no translator yet, the rules' spelling is used.
+     */
+    fun spellGuestNames(lang: Lang) {
+        if (lang == Lang.EN) return
+        val todo = _project.value.guests.filter { it.name.isNotBlank() && it.spelledNames[lang] == null && it.nativeNames[lang].isNullOrBlank() }
+        if (todo.isEmpty()) return
+        viewModelScope.launch {
+            val spelled = try {
+                OnDeviceTranslator.translate(todo.map { it.name }, Lang.EN, lang)
+            } catch (_: Exception) {
+                return@launch
+            }
+            val keep = todo.indices.associate { i -> todo[i].id to spelled[i].trim().takeIf { ProjectLogic.goodSpelling(todo[i].name, it, lang) } }
+            update { p ->
+                p.copy(guests = p.guests.map { g ->
+                    // "" remembers that the rules' spelling is better, so it isn't asked again.
+                    if (g.id in keep) g.copy(spelledNames = g.spelledNames + (lang to keep[g.id].orEmpty())) else g
+                })
             }
         }
     }

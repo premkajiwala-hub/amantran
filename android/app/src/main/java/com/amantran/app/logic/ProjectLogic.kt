@@ -95,11 +95,26 @@ object ProjectLogic {
 
     /**
      * The guest's name for a message in [lang]. In Gujarati or Hindi it's the spelling the host
-     * typed for them, else their name spelled in those letters by sound (never translated).
+     * typed for them, else how the phone's translator spells it (when that's the same name, not a
+     * translation of it), else their name spelled in those letters by sound. Never translated.
      */
     fun nameIn(guest: Guest, lang: Lang): String =
         if (lang == Lang.EN) guest.name
-        else guest.nativeNames[lang]?.takeIf { it.isNotBlank() } ?: Translit.toScript(guest.name, lang)
+        else guest.nativeNames[lang]?.takeIf { it.isNotBlank() }
+            ?: guest.spelledNames[lang]?.takeIf { it.isNotBlank() }
+            ?: Translit.toScript(guest.name, lang)
+
+    /**
+     * Whether the translator's [spelling] of [name] in [lang] is the same name written in those
+     * letters ("Aakash" → "आकाश") rather than a translation ("Harsh" → "सख्त") or left as it was.
+     * Words in the spelling dictionary keep the dictionary's spelling.
+     */
+    fun goodSpelling(name: String, spelling: String, lang: Lang): Boolean {
+        if (spelling.isBlank() || MessageTranslate.languageOf(spelling, Lang.EN) != lang) return false
+        val ours = Translit.toScript(name, lang)
+        if (name.split(Regex("\\s+")).all { Translit.knows(it) }) return false
+        return name.split(Regex("\\s+")).size == spelling.trim().split(Regex("\\s+")).size && MessageTranslator.soundsAlike(spelling, ours)
+    }
 
     /** The tag values for a message in [lang]: what the host typed, or its translation. */
     fun tagValuesIn(project: Project, lang: Lang): Map<String, String> {

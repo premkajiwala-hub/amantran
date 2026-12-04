@@ -45,4 +45,14 @@ class ScriptTest {
         assertEquals(null, InvitationPhrases.family("Our family", Lang.HI))
         assertEquals(null, InvitationPhrases.family("We invite your family", Lang.HI))
     }
+
+    @Test fun theTranslatorsSpellingOfANameIsUsedOnlyWhenItIsTheSameName() {
+        assertTrue(com.amantran.app.logic.ProjectLogic.goodSpelling("Kunvar", "कुंवर", Lang.HI))
+        // A translation, not the name.
+        assertFalse(com.amantran.app.logic.ProjectLogic.goodSpelling("Komal", "नरम", Lang.HI))
+        // Left as it was.
+        assertFalse(com.amantran.app.logic.ProjectLogic.goodSpelling("Zeel", "Zeel", Lang.HI))
+        // Names in the dictionary keep its spelling.
+        assertFalse(com.amantran.app.logic.ProjectLogic.goodSpelling("Harsh", "सख्त", Lang.HI))
+    }
 }

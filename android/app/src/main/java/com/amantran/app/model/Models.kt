@@ -142,6 +142,8 @@ data class Guest(
     val latinName: String? = null,
     /** The name written in Gujarati or Hindi letters, used in messages in that language. */
     val nativeNames: Map<Lang, String> = emptyMap(),
+    /** The name as the phone's translator spells it in Gujarati or Hindi, when that's the same name. */
+    val spelledNames: Map<Lang, String> = emptyMap(),
     val phone: String,
     val e164: String?,
     val numberStatus: NumberStatus,

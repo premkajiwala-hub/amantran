@@ -84,6 +84,7 @@ object ProjectJson {
         put("name", g.name)
         put("latinName", g.latinName ?: JSONObject.NULL)
         put("nativeNames", JSONObject().apply { g.nativeNames.forEach { (l, n) -> put(l.code, n) } })
+        put("spelledNames", JSONObject().apply { g.spelledNames.forEach { (l, n) -> put(l.code, n) } })
         put("phone", g.phone)
         put("e164", g.e164 ?: JSONObject.NULL)
         put("numberStatus", g.numberStatus.name)
@@ -209,6 +210,9 @@ object ProjectJson {
             name = o.str("name"),
             latinName = o.strOrNull("latinName"),
             nativeNames = o.optJSONObject("nativeNames")?.let { n ->
+                Lang.entries.filter { it != Lang.EN }.mapNotNull { l -> n.strOrNull(l.code)?.let { l to it } }.toMap()
+            } ?: emptyMap(),
+            spelledNames = o.optJSONObject("spelledNames")?.let { n ->
                 Lang.entries.filter { it != Lang.EN }.mapNotNull { l -> n.strOrNull(l.code)?.let { l to it } }.toMap()
             } ?: emptyMap(),
             phone = o.str("phone"),
