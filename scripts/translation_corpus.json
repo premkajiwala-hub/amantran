@@ -1,0 +1,31 @@
+{
+  "_about": "Messages for checking translation quality: python scripts/translation_check.py. Each one is translated into the other two languages (and back). The ready-made messages from Templates.kt are added automatically.",
+  "messages": [
+    {"id": "wedding-en", "lang": "en", "text": "Dear {name} ji,\n\nWith the blessings of our elders, we are delighted to invite you and your family to the wedding of our son *Parth* with *Rita* on {date}.\n\nVenue: {venue}\nTime: 7:30 PM onwards\n\nYour presence will make the occasion truly special. 🙏\n\nWith love,\nThe Shah Family"},
+    {"id": "engagement-hi", "lang": "hi", "text": "आदरणीय {name} जी,\n\nहमारी बेटी प्रिया की सगाई {date} को है। आप सपरिवार सादर आमंत्रित हैं।\n\nस्थान: {venue}\nसमय: शाम 6 बजे\n\nसप्रेम,\nसमस्त शर्मा परिवार ❤️"},
+    {"id": "babyshower-gu", "lang": "gu", "text": "જય શ્રી કૃષ્ણ {name},\n\nઅમારા ઘરે સીમંત પ્રસંગ {date} ના રોજ રાખેલ છે. આપ સહપરિવાર પધારશો.\n\nસ્થળ: {venue}\n\nઆપના આશીર્વાદ અમારા માટે અમૂલ્ય છે. 🙏\n\nલિ. પટેલ પરિવાર"},
+    {"id": "housewarming-en", "lang": "en", "text": "Hi {name}! 🏠\n\nWe've moved into our new home and are hosting a small griha pravesh puja on {date} at 11 AM.\n\nAddress: Flat 402, Shanti Residency, Ring Road, Surat - 395007\nCall: 98765 43210\n\nDo come with family!\n\nWarm regards,\nAmit & Neha"},
+    {"id": "puja-hi", "lang": "hi", "text": "जय श्री गणेश 🙏\n\nप्रिय {name},\n\nहमारे घर पर {date} को सत्यनारायण भगवान की कथा का आयोजन किया गया है। आप सभी से निवेदन है कि पधारकर प्रसाद ग्रहण करें।\n\nशुभाकांक्षी,\nगुप्ता परिवार"},
+    {"id": "birthday-gu", "lang": "gu", "text": "હેલો {name}! 🎂🎉\n\nઅમારા દીકરા આરવનો પહેલો જન્મદિવસ {date} ના રોજ સાંજે 7 વાગ્યે ઉજવીએ છીએ.\n\n_જરૂર આવજો!_\n\nઆભાર,\nમેહુલ અને કાજલ"},
+    {"id": "condolence-en", "lang": "en", "text": "Dear {name},\n\nWith deep sorrow we inform you of the passing of our beloved father, Shri Rameshbhai Desai.\n\nA prayer meeting will be held on {date} from 4 to 6 PM at {venue}.\n\nPlease join us to pray for the departed soul.\n\nDesai Family"},
+    {"id": "business-hi", "lang": "hi", "text": "नमस्कार {name} जी,\n\nहमें यह बताते हुए हर्ष हो रहा है कि हमारी नई दुकान *श्री गणेश ज्वेलर्स* का उद्घाटन {date} को सुबह 10 बजे होगा।\n\nपता: {venue}\nफ़ोन: 99887 76655\n\nआपकी उपस्थिति हमारे लिए सम्मान की बात होगी।\n\nधन्यवाद,\nराकेश जैन"},
+    {"id": "screenshot-hi", "lang": "hi", "text": "नमस्ते {name} जी,\n\nहमें आपको यह बताते हुए बहुत खुशी हो रही है कि हमारे परिवार में एक खास खुशी का मौका है। इस खुशी को आपके साथ बाँटना चाहते हैं।\n\nतारीख: {date}\n\nआपसे अनुरोध है कि इस खास दिन हमारे साथ जरूर शामिल हों। आपका आना हमारे लिए बहुत खुशी की बात होगी।\n\nसप्रेम,\nसमस्त परिवार ❤️"},
+    {"id": "tag-positions-en", "lang": "en", "text": "{name},\nyou're invited!\nDate: {date}\nVenue - {venue}.\nSee you on {date}!\n({name} & family)\nFor details call {host_phone}"},
+    {"id": "tag-suffix-hi", "lang": "hi", "text": "{name}जी, आपको और आपके परिवार को {date} को आमंत्रित करते हैं।\n{name} भाई, ज़रूर आना।"},
+    {"id": "tag-suffix-gu", "lang": "gu", "text": "{name}ભાઈ, આપને {date}ના રોજ આમંત્રણ છે.\n{name} બેન, જરૂર પધારજો."},
+    {"id": "hinglish-en", "lang": "en", "text": "Dear {name} ji, aap sabko hamari beti ki shaadi mein zaroor aana hai on {date}. 🙏 Dhanyavaad!"},
+    {"id": "mixed-in-en", "lang": "en", "text": "Dear {name},\n\nPlease join us for the शुभ विवाह of our daughter on {date}.\n\nसादर,\nThe Mehta Family"},
+    {"id": "mixed-in-hi", "lang": "hi", "text": "प्रिय {name}, हमारे बेटे का wedding reception {date} को Hotel Grand Bhagwati में है। Dress code: traditional."},
+    {"id": "formal-en", "lang": "en", "text": "Respected {name},\n\nWe solicit your gracious presence with family to bless the newly-wed couple at the reception on {date}.\n\nKindly RSVP by 15 December.\n\nWith best compliments from\nMr. & Mrs. Jayesh Trivedi"},
+    {"id": "informal-hi", "lang": "hi", "text": "अरे {name}! 😄\n\nइस संडे घर पर छोटी सी पार्टी है, {date} को शाम 8 बजे। ज़रूर आना, मज़ा आएगा!\n\n– रोहन"},
+    {"id": "formatting-gu", "lang": "gu", "text": "*શુભ લગ્ન*\n\n_પ્રિય {name}_,\n\nલગ્નની તારીખ ~20 ડિસેમ્બર~ ને બદલે હવે *{date}* છે.\n\n📍 {venue}\n⏰ સવારે 9:30"},
+    {"id": "numbers-en", "lang": "en", "text": "Dear {name}, the function is on {date} at 6:45 PM. Address: 12/B, Gandhi Nagar, Ahmedabad 380015. Call 079-2654 3210 or +91 98250 12345."},
+    {"id": "honorifics-en", "lang": "en", "text": "Shri {name},\nSmt. {name},\nDr. {name} Saheb,\n{name} Kaka and Kaki,\nRespected {name} Masi,"},
+    {"id": "respectful-you-hi", "lang": "hi", "text": "आप और आपका परिवार हमारे यहाँ पधारें, यही हमारी विनती है। आपकी प्रतीक्षा रहेगी।"},
+    {"id": "sanskrit-closings-hi", "lang": "hi", "text": "॥ श्री गणेशाय नमः ॥\n\nशुभ विवाह\n\nविनीत,\nसमस्त अग्रवाल परिवार\n\nदर्शनाभिलाषी: बच्चे 😊"},
+    {"id": "formal-gu", "lang": "gu", "text": "માનનીય {name},\n\nઅમારા સુપુત્ર ચિ. પાર્થના શુભ લગ્ન ચિ. રીટા સાથે {date} ના રોજ નિર્ધાર્યા છે. આ શુભ પ્રસંગે આપ સહપરિવાર પધારી નવદંપતિને આશીર્વાદ આપશો.\n\nલિ.\nશાહ પરિવારના જય શ્રી કૃષ્ણ"},
+    {"id": "short-en", "lang": "en", "text": "Hey {name}, party at my place on {date}! Bring snacks 🍕"},
+    {"id": "classic-hi", "lang": "hi", "text": "॥ श्री गणेशाय नमः ॥\n\nआदरणीय {name} जी,\n\nपरमपिता परमेश्वर की असीम कृपा से हमारे सुपुत्र चि. अमित का शुभ विवाह आयु. नेहा के साथ {date} को होना निश्चित हुआ है।\n\nइस मंगल अवसर पर आप सपरिवार पधारकर वर-वधू को आशीर्वाद प्रदान करें।\n\nदर्शनाभिलाषी,\nसमस्त जैन परिवार"}
+  ],
+  "names": ["Aakash", "Prakash", "Vikas", "Kailash", "Vishal", "Kunal", "Rohan", "Chetan", "Karan", "Pavan", "Aarav", "Ananya", "Aditi", "Bhavesh", "Dhruv", "Hetal", "Jignesh", "Krupa", "Mitesh", "Nirav", "Pooja", "Rutvik", "Sejal", "Tejas", "Urvashi", "Yash", "Zeel", "Harsh", "Kishan", "Lalitbhai", "Meenaben", "Rameshbhai Desai", "Bhavna Patel", "Dhaval Shah", "Komal Mehta", "Sanjay Trivedi", "Geeta", "Seema", "Deepak", "Nikhil"]
+}

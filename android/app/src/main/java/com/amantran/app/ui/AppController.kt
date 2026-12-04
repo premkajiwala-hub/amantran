@@ -495,7 +495,7 @@ class AppController(private val app: Application) {
         }
 
     private suspend fun translate(text: String, from: Lang, to: Lang, known: Set<String>): String =
-        MessageTranslator.translate(text, from, to, known) { OnDeviceTranslator.translate(it, from, to) }
+        MessageTranslator.translate(text, from, to, known, other = { t, a, b -> OnDeviceTranslator.translate(t, a, b) }) { OnDeviceTranslator.translate(it, from, to) }
 
     /**
      * One guest's message in [target], for their edit screen, made from [source] (the text as the

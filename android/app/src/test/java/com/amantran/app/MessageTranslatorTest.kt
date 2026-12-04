@@ -17,7 +17,7 @@ class MessageTranslatorTest {
     private val hindi: suspend (List<String>) -> List<String> = { texts -> texts.map { Translit.toScript(it, Lang.HI) } }
 
     private fun hi(text: String, tr: suspend (List<String>) -> List<String> = hindi) =
-        runBlocking { MessageTranslator.translate(text, Lang.EN, Lang.HI, emptySet(), tr) }
+        runBlocking { MessageTranslator.translate(text, Lang.EN, Lang.HI, emptySet(), tr = tr) }
 
     @Test fun tagsLineBreaksAndFormattingSurvive() {
         val out = hi("Dear {name},\n\nThis card was made by *Amantran* today. See you on {date}.\n\n— Team 🙏")
@@ -61,7 +61,7 @@ class MessageTranslatorTest {
             calls++
             texts.map { t -> Translit.toScript(if (calls == 1) t.replace(" 7 ", " ") else t, Lang.HI) }
         }
-        val out = hi("Please come on {date} at 7 PM.", dropping)
+        val out = hi("Please come on {date}, gate 7 is open.", dropping)
         assertTrue(out.contains("7"))
         assertTrue(calls > 1)
     }
