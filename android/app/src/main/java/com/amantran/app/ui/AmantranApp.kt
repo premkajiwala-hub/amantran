@@ -173,7 +173,11 @@ fun reachable(project: Project, step: Step): Boolean =
 @Composable
 private fun StepsScaffold(vm: AppController, project: Project) {
     val step = project.step
-    val block = blocker(project, step)
+    val translating by vm.translating.collectAsStateWithLifecycle()
+    // Not while the message is being translated: what would be sent isn't ready yet.
+    val block = blocker(project, step) ?: if (step == Step.MESSAGE && translating != null) {
+        t("Translating your message…", "आपका संदेश अनुवाद हो रहा है…", "તમારા સંદેશનો અનુવાદ થાય છે…")
+    } else null
     val needsLook = if (step == Step.NAMES) project.guests.count { g -> ProjectLogic.guestIssues(g, project.guests).any { it in ProjectLogic.BLOCKING } } else 0
 
     Scaffold(
