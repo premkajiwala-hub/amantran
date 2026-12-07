@@ -72,7 +72,8 @@ fun ReviewScreen(vm: AppController, project: Project) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Section(
-                title = t("${guestsCount(toSend)} will get a card", "${guestsCount(toSend)} को कार्ड जाएगा", "${guestsCount(toSend)} ને કાર્ડ જશે"),
+                title = if (toSend == 0 && route.isNotEmpty()) t("Everyone has their card", "सबको कार्ड मिल चुका है", "બધાને કાર્ડ મળી ગયું છે")
+                else t("${guestsCount(toSend)} will get a card", "${guestsCount(toSend)} को कार्ड जाएगा", "${guestsCount(toSend)} ને કાર્ડ જશે"),
                 subtitle = t("Tap a guest to see exactly what they'll get.", "कोई मेहमान दबाकर देखें कि उन्हें ठीक-ठीक क्या मिलेगा।", "કોઈ મહેમાન દબાવીને જુઓ કે તેમને બરાબર શું મળશે."),
             ) {
                 Lang.entries.filter { it in inUse }.forEach { l ->

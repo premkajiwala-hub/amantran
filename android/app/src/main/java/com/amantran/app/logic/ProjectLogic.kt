@@ -112,7 +112,7 @@ object ProjectLogic {
                 // Already written in Hindi or Gujarati letters: kept as written (or shifted across
                 // the two scripts), never sent through the translator.
                 !inEnglishLetters(guest.name) -> autoName(guest, lang)
-                else -> guest.spelledNames[lang]?.takeIf { it.isNotBlank() } ?: autoName(guest, lang)
+                else -> guest.spelledNames[lang]?.takeIf { it.isNotBlank() }?.let { mergeSpelling(guest.name, it, lang) } ?: autoName(guest, lang)
             }
 
     /** True for a name written in English letters (the translator may spell those). */
