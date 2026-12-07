@@ -1,12 +1,41 @@
 package com.amantran.app.logic
 
+import com.amantran.app.model.NumberStatus
+
 /** One guest row from a pasted list or a contacts file, before validation. */
 data class ImportRow(val name: String, val phone: String)
 
 object Import {
-    /** A run of digits in any script, with spaces (no-break ones too), dashes, brackets, dots or invisible marks between. */
+    /**
+     * A run of digits in any script, with spaces (no-break ones too), dashes, brackets, dots or
+     * invisible marks between. Not tabs: a tab is a column break when rows are copied from Excel.
+     */
     // Spelled out with \p{...} classes: Android's regex engine has no (?U) flag.
-    private val PHONE_RUN = Regex("\\(?(\\+|00)?\\(?\\p{Nd}[\\p{Nd}\\s\\p{Z}\\p{Pd}\\p{Cf}().]{5,}\\p{Nd}")
+    private val PHONE_RUN = Regex("\\(?(\\+|00)?\\(?\\p{Nd}[\\p{Nd}\\p{Z}\\p{Pd}\\p{Cf}().]{5,}\\p{Nd}")
+
+    /** A short number in front of the phone number: the list's own "1." or a flat number, "B-302". */
+    private val LEADING_GROUP = Regex("^(\\p{Nd}{1,3})(?:[.)]\\p{Z}*|\\p{Z}+)(\\p{Nd}.*)$")
+
+    /** An extension written after the number, "x12" or "ext 12": it belongs to the number, not the name. */
+    private val EXTENSION_AFTER = Regex("^\\p{Z}*(?:[eE][xX][tT][nN]?\\.?|[xX]|#)\\p{Z}*\\p{Nd}{1,6}(?!\\p{Nd})")
+
+    /** The list's own numbering at the start of a name: "1. Ramesh", "2) Priya", "3 Meena". */
+    private val SERIAL = Regex("^\\p{Nd}{1,3}(?:[.)]|\\p{Z})\\p{Z}*")
+
+    private val GOOD = setOf(NumberStatus.VALID, NumberStatus.ASSUMED_CC, NumberStatus.US)
+
+    /**
+     * Splits "302 98250 30001" into "302" and "98250 30001" when only the second part is a phone
+     * number. Leaves "1 617 555 1234" alone: that is an American number written without its +.
+     */
+    private fun splitLeading(run: String): Pair<String, String>? {
+        val m = LEADING_GROUP.find(run) ?: return null
+        if (Phone.check(run).status in GOOD) return null
+        if (Phone.check("+" + Phone.digits(run)).status in GOOD) return null
+        val rest = m.groupValues[2]
+        if (Phone.check(rest).status !in GOOD) return null
+        return m.groupValues[1] to rest
+    }
 
     /**
      * Parses a pasted list: one guest per line, name and number in either order, separated by a
@@ -22,14 +51,26 @@ object Import {
                 rows += ImportRow(line, "")
                 continue
             }
-            val phone = match.value.trim()
-            val name = (line.substring(0, match.range.first) + " " + line.substring(match.range.last + 1))
+            var phone = match.value.trim()
+            var before = line.substring(0, match.range.first)
+            var after = line.substring(match.range.last + 1)
+            splitLeading(phone)?.let { (group, rest) ->
+                phone = rest
+                // After a name it is part of the name ("Flat 302"); at the start it is the list's numbering.
+                if (before.isNotBlank()) before += group
+            }
+            EXTENSION_AFTER.find(after)?.let {
+                phone += " " + it.value.trim()
+                after = after.substring(it.range.last + 1)
+            }
+            val name = ("$before $after")
                 .replace(Regex("\\p{Cf}"), "")
                 .replace(Regex("[,\\t:;|]+"), " ")
                 .replace(Regex("\\s[-–]\\s"), " ")
                 .replace(Regex("^[-–\\s]+|[-–\\s]+$"), "")
                 .replace(Regex("\\s+"), " ")
                 .trim()
+                .replace(SERIAL, "")
             rows += ImportRow(name, phone)
         }
         return rows

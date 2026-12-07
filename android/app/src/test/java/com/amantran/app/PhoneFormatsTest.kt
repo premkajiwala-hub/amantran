@@ -90,6 +90,33 @@ class PhoneFormatsTest {
     }
 
     @Test
+    fun pastedListsKeepNumbersBeforeThePhoneNumberApart() {
+        val rows = com.amantran.app.logic.Import.pastedList(
+            listOf(
+                "1. 98250 12345 Raj",
+                "2) Priya 98250 12345",
+                "3 Amit 98250-12345",
+                "Guest 005 ૯૮૨૫૦ ૧૨૩૪૫",
+                "Meena B-302 098250 12345",
+                "Room 12 919825012345",
+                "Ravi\t98250 12345",
+                "4\t98250 12345\tNeha",
+                "Office 9825012345 x12",
+                "Shop 022 2345 6789",
+                "Uncle 1 617 555 1234",
+            ).joinToString("\n"),
+        )
+        assertEquals(
+            listOf("Raj", "Priya", "Amit", "Guest 005", "Meena B-302", "Room 12", "Ravi", "Neha", "Office", "Shop", "Uncle"),
+            rows.map { it.name },
+        )
+        rows.take(9).forEach { assertEquals(it.name, raj, Phone.check(it.phone).e164) }
+        assertEquals(NumberStatus.LANDLINE, Phone.check(rows[9].phone).status)
+        // An American number missing its +: never cut down to a +91 guess.
+        assertEquals(NumberStatus.NEEDS_CC, Phone.check(rows[10].phone).status)
+    }
+
+    @Test
     fun digitsAndLastTen() {
         assertEquals("919825012345", Phone.digits("919825012345@s.whatsapp.net"))
         assertEquals("919825012345", Phone.digits("+91 98250 12345"))
