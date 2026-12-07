@@ -177,9 +177,9 @@ fun numberHint(status: NumberStatus, blank: Boolean): String = when {
     blank -> t("Type the number with or without +91", "नंबर +91 के साथ या बिना लिखें", "નંબર +91 સાથે કે વગર લખો")
     status == NumberStatus.ASSUMED_CC -> t("Indian mobile, +91 added", "भारतीय मोबाइल, +91 जोड़ा गया", "ભારતીય મોબાઇલ, +91 ઉમેરાયો")
     status == NumberStatus.VALID -> t("Looks right", "सही लगता है", "બરાબર લાગે છે")
-    status == NumberStatus.LANDLINE -> t("This looks like a landline; WhatsApp may not work", "यह लैंडलाइन लगता है; WhatsApp शायद न चले", "આ લેન્ડલાઇન લાગે છે; WhatsApp કદાચ ન ચાલે")
+    status == NumberStatus.LANDLINE -> t("This looks like a landline, which can't get WhatsApp. Use their mobile number.", "यह लैंडलाइन लगता है, उस पर WhatsApp नहीं आता। उनका मोबाइल नंबर लिखें।", "આ લેન્ડલાઇન લાગે છે, તેના પર WhatsApp નથી આવતું. તેમનો મોબાઇલ નંબર લખો.")
     status == NumberStatus.US -> t("US number", "अमेरिका का नंबर", "અમેરિકાનો નંબર")
-    status == NumberStatus.NEEDS_CC -> t("Add the country code, e.g. +971 for Dubai", "देश का कोड जोड़ें, जैसे दुबई के लिए +971", "દેશનો કોડ ઉમેરો, જેમ કે દુબઈ માટે +971")
+    status == NumberStatus.NEEDS_CC -> t("Add the country code, e.g. +1 for the US, +971 for Dubai", "देश का कोड जोड़ें, जैसे अमेरिका के लिए +1, दुबई के लिए +971", "દેશનો કોડ ઉમેરો, જેમ કે અમેરિકા માટે +1, દુબઈ માટે +971")
     else -> t("This number doesn't look right", "यह नंबर सही नहीं लगता", "આ નંબર બરાબર લાગતો નથી")
 }
 

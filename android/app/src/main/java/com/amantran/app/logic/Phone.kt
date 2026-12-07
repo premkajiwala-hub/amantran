@@ -44,14 +44,38 @@ object Phone {
     private val INDIAN_MOBILE_TRUNK = Regex("^0[6-9]\\d{9}$")
     private val INDIAN_MOBILE_CC = Regex("^91[6-9]\\d{9}$")
 
+    /** An extension at the end, e.g. "ext 12", "x12" or "#12"; WhatsApp has no use for it. */
+    private val EXTENSION = Regex("(?i)\\s*(?:ext\\.?|extn\\.?|extension|x|#)\\s*\\d{1,6}\\s*$")
+
+    /** Written the American way, "(617) 555-1234": a US or Canadian number missing its +1. */
+    private val NORTH_AMERICAN = Regex("^\\(\\s*[2-9]\\d{2}\\s*\\)\\s*\\d{3}\\s*[-.\\u2010-\\u2013\\s]\\s*\\d{4}$")
+
+    /**
+     * Only the digits (in any script: ९८२५० becomes 98250) and a leading +. Spaces of every kind,
+     * invisible marks, dashes, brackets, dots and slashes are dropped.
+     */
+    private fun compact(raw: String): String {
+        val out = StringBuilder()
+        for (c in raw) {
+            val d = Character.digit(c, 10)
+            when {
+                d >= 0 -> out.append('0' + d)
+                c == '+' || c == '＋' -> if (out.isEmpty()) out.append('+')
+            }
+        }
+        return out.toString()
+    }
+
     /**
      * Normalises a phone number as typed in a contact list. Numbers without a country code are
      * only accepted when they look like Indian mobiles (10 digits starting with 6-9), and are
-     * marked "+91 added" for the host to confirm.
+     * marked "+91 added" for the host to confirm. Numbers written the American way, "(617) 555-1234",
+     * are never given +91: they need their country code.
      */
     fun check(raw: String?, defaultRegion: String = "IN"): PhoneCheck {
-        val compact = (raw ?: "").trim().replace(Regex("[\\s\\-().]"), "")
-        if (compact.isEmpty() || compact.none { it.isDigit() }) return PhoneCheck(NumberStatus.INVALID)
+        val trimmed = (raw ?: "").trim().replace(EXTENSION, "")
+        val compact = compact(trimmed)
+        if (compact.none { it.isDigit() }) return PhoneCheck(NumberStatus.INVALID)
         val invalid = PhoneCheck(NumberStatus.INVALID)
 
         val international = when {
@@ -61,7 +85,8 @@ object Phone {
         }
         if (international != null) return classify(international, null, false) ?: invalid
 
-        val digits = compact.filter { it.isDigit() }
+        val digits = compact
+        if (NORTH_AMERICAN.matches(trimmed)) return PhoneCheck(NumberStatus.NEEDS_CC)
         if (defaultRegion == "IN") {
             if (INDIAN_MOBILE.matches(digits)) return classify(digits, "IN", true) ?: invalid
             if (INDIAN_MOBILE_TRUNK.matches(digits)) return classify(digits.substring(1), "IN", true) ?: invalid
@@ -78,5 +103,8 @@ object Phone {
     }
 
     /** Digits only, as WhatsApp uses in chat ids: "+91 98765 43210" -> "919876543210". */
-    fun digits(value: String?): String = value?.filter { it.isDigit() } ?: ""
+    fun digits(value: String?): String = value?.let { compact(it).removePrefix("+") } ?: ""
+
+    /** The last ten digits, which identify a number whichever way its country code was written. */
+    fun last10(value: String?): String = digits(value).let { if (it.length > 10) it.takeLast(10) else it }
 }

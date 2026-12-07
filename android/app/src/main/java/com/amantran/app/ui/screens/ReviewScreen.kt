@@ -97,7 +97,7 @@ fun ReviewScreen(vm: AppController, project: Project) {
         if (blocked > 0) {
             item {
                 Banner(
-                    t("$blocked can't be sent: no name, no usable number, or the same number twice. Fix them on the Names step.", "$blocked को नहीं भेजा जा सकता: नाम नहीं, सही नंबर नहीं, या एक ही नंबर दो बार। उन्हें नाम चरण में ठीक करें।", "$blocked ને મોકલી શકાતું નથી: નામ નથી, સાચો નંબર નથી, કે એક જ નંબર બે વાર. તેમને નામ પગલામાં સુધારો."),
+                    t("$blocked can't be sent: no name, no usable number, a landline, not on WhatsApp, or the same number twice. Fix them on the Names step.", "$blocked को नहीं भेजा जा सकता: नाम नहीं, सही नंबर नहीं, लैंडलाइन, WhatsApp पर नहीं, या एक ही नंबर दो बार। उन्हें नाम चरण में ठीक करें।", "$blocked ને મોકલી શકાતું નથી: નામ નથી, સાચો નંબર નથી, લેન્ડલાઇન, WhatsApp પર નથી, કે એક જ નંબર બે વાર. તેમને નામ પગલામાં સુધારો."),
                     tone = Tone.WARNING,
                 )
             }

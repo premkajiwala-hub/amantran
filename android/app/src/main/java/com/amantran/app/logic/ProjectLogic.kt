@@ -51,6 +51,7 @@ object ProjectLogic {
     const val ISSUE_SAME_NUMBER = "Same number twice"
     const val ISSUE_SAME_NAME = "Same name, different number"
     const val ISSUE_NOT_ON_WHATSAPP = "Not on WhatsApp"
+    const val ISSUE_LANDLINE = "Landline"
 
     /** An issue or name flag in the app's language, for display. */
     fun issueLabel(key: String): String = when (key) {
@@ -59,11 +60,15 @@ object ProjectLogic {
         ISSUE_SAME_NUMBER -> com.amantran.app.model.t("Same number twice", "एक ही नंबर दो बार", "એક જ નંબર બે વાર")
         ISSUE_SAME_NAME -> com.amantran.app.model.t("Same name, different number", "एक ही नाम, अलग नंबर", "એક જ નામ, અલગ નંબર")
         ISSUE_NOT_ON_WHATSAPP -> com.amantran.app.model.t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી")
+        ISSUE_LANDLINE -> com.amantran.app.model.t("Landline, not on WhatsApp", "लैंडलाइन, WhatsApp पर नहीं", "લેન્ડલાઇન, WhatsApp પર નથી")
         else -> com.amantran.app.model.NameFlag.entries.firstOrNull { it.name == key }?.label ?: key
     }
 
-    /** Issues that stop a card from being sent until they're fixed. */
-    val BLOCKING = setOf(ISSUE_NO_NAME, ISSUE_NUMBER, ISSUE_SAME_NUMBER)
+    /**
+     * Issues that stop a card from being sent until they're fixed. WhatsApp can't open a chat with
+     * a number that isn't on WhatsApp (it shows its contact search instead), so those wait too.
+     */
+    val BLOCKING = setOf(ISSUE_NO_NAME, ISSUE_NUMBER, ISSUE_SAME_NUMBER, ISSUE_NOT_ON_WHATSAPP, ISSUE_LANDLINE)
 
     /** Problems that stop a guest from getting their card, or that the host should look at. */
     fun guestIssues(guest: Guest, all: List<Guest>): List<String> {
@@ -76,6 +81,8 @@ object ProjectLogic {
             issues += ISSUE_SAME_NAME
         }
         if (guest.onWhatsApp == false) issues += ISSUE_NOT_ON_WHATSAPP
+        // A landline is only sent to when WhatsApp itself lists it (a business on WhatsApp Business).
+        else if (guest.e164 != null && guest.numberStatus == com.amantran.app.model.NumberStatus.LANDLINE && guest.onWhatsApp != true) issues += ISSUE_LANDLINE
         return issues
     }
 

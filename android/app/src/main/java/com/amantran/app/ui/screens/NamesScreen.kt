@@ -127,7 +127,7 @@ private fun NameRow(g: Guest, issues: List<String>, onClick: () -> Unit) {
                 if (notes.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         notes.distinct().forEach { n ->
-                            val blocking = n in ProjectLogic.BLOCKING || n == ProjectLogic.ISSUE_NOT_ON_WHATSAPP
+                            val blocking = n in ProjectLogic.BLOCKING
                             Pill(
                                 ProjectLogic.issueLabel(n),
                                 if (blocking) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
@@ -206,7 +206,7 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t("Not on WhatsApp", "WhatsApp पर नहीं", "WhatsApp પર નથી"), Modifier.weight(1f))
+                    Text(t("Not on WhatsApp (won't be sent)", "WhatsApp पर नहीं (नहीं भेजा जाएगा)", "WhatsApp પર નથી (નહીં મોકલાય)"), Modifier.weight(1f))
                     Switch(checked = notOnWhatsApp, onCheckedChange = { notOnWhatsApp = it })
                 }
                 TextButton(onClick = onRemove) {
@@ -221,6 +221,8 @@ private fun EditGuestDialog(guest: Guest, onSave: (Guest) -> Unit, onRemove: () 
                 val withPhone = if (phone.trim() != guest.phone) ProjectLogic.withPhone(guest, phone) else guest
                 val wa = when {
                     notOnWhatsApp -> false
+                    // A new number: whether it's on WhatsApp is checked again when sending starts.
+                    withPhone.e164 != guest.e164 -> null
                     guest.onWhatsApp == false -> null
                     else -> guest.onWhatsApp
                 }
