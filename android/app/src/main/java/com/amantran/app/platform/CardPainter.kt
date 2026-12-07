@@ -76,6 +76,16 @@ object CardPainter {
         }
     }
 
+    /**
+     * The distance between two lines' centres. Hindi and Gujarati letters reach well above and
+     * below Latin ones (vowel signs such as ि and ુ), so the font's own height is used when it's
+     * taller, and two-line names never touch.
+     */
+    private fun lineHeight(paint: Paint): Float {
+        val fm = paint.fontMetrics
+        return maxOf(paint.textSize * Fit.LINE_HEIGHT, fm.descent - fm.ascent)
+    }
+
     /** Works out the lines and size for [text] without drawing; sizes are in card pixels. */
     fun layout(context: Context, slot: TextSlot, text: String, cardWidth: Int, cardHeight: Int): Pair<Paint, Drawn> {
         val paint = paintFor(context, slot, text)
@@ -86,7 +96,7 @@ object CardPainter {
             paint.measureText(line)
         }
         paint.textSize = fit.size
-        val lineHeight = fit.size * Fit.LINE_HEIGHT
+        val lineHeight = lineHeight(paint)
         val blockHeight = lineHeight * fit.lines.size
         val cy = slot.y * cardHeight
         return paint to Drawn(fit.lines, fit.size, fit.overflow, cy - blockHeight / 2, cy + blockHeight / 2)
@@ -103,7 +113,7 @@ object CardPainter {
             TextAlign.CENTER -> cx
             TextAlign.RIGHT -> cx + half
         }
-        val lineHeight = drawn.size * Fit.LINE_HEIGHT
+        val lineHeight = lineHeight(paint)
         val fm = paint.fontMetrics
         drawn.lines.forEachIndexed { i, line ->
             val lineCentre = drawn.top + lineHeight * (i + 0.5f)

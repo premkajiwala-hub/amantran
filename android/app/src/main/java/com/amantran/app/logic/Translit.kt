@@ -52,7 +52,11 @@ object Translit {
     private val NO_ANUSVARA = setOf("y", "r", "l", "v", "w", "h", "n", "m")
 
     /** True when [word] has a set spelling in the dictionary. */
-    fun knows(word: String): Boolean = WORDS.containsKey(word.lowercase())
+    fun knows(word: String): Boolean {
+        val w = word.lowercase()
+        // "Bharatbhai" is known when "Bharat" is.
+        return WORDS.containsKey(w) || SUFFIXES.any { w.endsWith(it) && w.length > it.length + 1 && knows(w.dropLast(it.length)) }
+    }
 
     /** [text] with every English-letter word written in [lang]'s letters; other text is kept. */
     fun toScript(text: String, lang: Lang): String {

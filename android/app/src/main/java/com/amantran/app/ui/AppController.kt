@@ -675,7 +675,9 @@ class AppController(private val app: Application) {
      */
     fun spellGuestNames(lang: Lang) {
         if (lang == Lang.EN) return
-        val todo = _project.value.guests.filter { it.name.isNotBlank() && it.spelledNames[lang] == null && it.nativeNames[lang].isNullOrBlank() }
+        val todo = _project.value.guests.filter {
+            it.name.isNotBlank() && ProjectLogic.inEnglishLetters(it.name) && it.spelledNames[lang] == null && it.nativeNames[lang].isNullOrBlank()
+        }
         if (todo.isEmpty()) return
         viewModelScope.launch {
             val spelled = try {
@@ -683,7 +685,9 @@ class AppController(private val app: Application) {
             } catch (_: Exception) {
                 return@launch
             }
-            val keep = todo.indices.associate { i -> todo[i].id to spelled[i].trim().takeIf { ProjectLogic.goodSpelling(todo[i].name, it, lang) } }
+            val keep = todo.indices.associate { i ->
+                todo[i].id to spelled[i].trim().takeIf { ProjectLogic.goodSpelling(todo[i].name, it, lang) }?.let { ProjectLogic.mergeSpelling(todo[i].name, it, lang) }
+            }
             update { p ->
                 p.copy(guests = p.guests.map { g ->
                     // "" remembers that the rules' spelling is better, so it isn't asked again.
