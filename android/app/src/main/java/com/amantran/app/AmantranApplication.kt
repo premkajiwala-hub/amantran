@@ -13,6 +13,7 @@ class AmantranApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.amantran.app.platform.SendLog.init(this)
         // The app speaks the host's chosen language; before they choose, the phone's language if it's Hindi or Gujarati.
         val chosen = SettingsStore(this).appLanguage
         L10n.lang = if (chosen.isNotEmpty()) Lang.of(chosen) else Lang.of(Locale.getDefault().language)

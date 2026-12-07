@@ -44,7 +44,12 @@ object WhatsApp {
 
     fun share(context: Context, file: File, text: String, e164: String?, pkg: String): Result {
         val target = if (isInstalled(context, pkg)) pkg else installedPackages(context).firstOrNull()
-            ?: return Result.Failed("WhatsApp isn't installed on this phone.")
+        if (target == null) {
+            SendLog.add("share.failed", "why" to "no WhatsApp installed", "asked" to pkg)
+            return Result.Failed("WhatsApp isn't installed on this phone.")
+        }
+        val viaScreen = context is android.app.Activity
+        var jid: String? = null
         return try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -53,27 +58,58 @@ object WhatsApp {
                 putExtra(Intent.EXTRA_TEXT, text)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val digits = Phone.digits(e164)
-                if (digits.isNotEmpty()) putExtra("jid", "$digits@s.whatsapp.net")
+                if (digits.isNotEmpty()) jid = "$digits@s.whatsapp.net"
+                jid?.let { putExtra("jid", it) }
                 setPackage(target)
                 // A different identity for each share, so Android never treats it as a repeat.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) identifier = "amantran-${System.nanoTime()}"
             }
-            if (context is android.app.Activity) {
-                context.startActivity(intent)
-            } else {
-                // From the floating panel: open WhatsApp through an invisible screen in a fresh task,
-                // so WhatsApp opens this guest's chat instead of its "Send to…" contact search.
-                context.startActivity(
-                    Intent(context, SendTrampolineActivity::class.java)
-                        .putExtra(SendTrampolineActivity.EXTRA_SHARE, intent)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-                )
-            }
+            val outer = if (viaScreen) null else Intent(context, SendTrampolineActivity::class.java)
+                .putExtra(SendTrampolineActivity.EXTRA_SHARE, intent)
+                .putExtra(SendTrampolineActivity.EXTRA_ASKED_AT, android.os.SystemClock.elapsedRealtime())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            SendLog.add(
+                "share",
+                "via" to if (viaScreen) "screen" else "panel>trampoline",
+                "pkg" to target,
+                "asked" to pkg,
+                "installed" to installedPackages(context).joinToString(",") { "$it@${version(context, it)}" },
+                "e164" to e164,
+                "jid" to jid,
+                "action" to intent.action,
+                "type" to intent.type,
+                "flags" to "0x" + Integer.toHexString(intent.flags),
+                "outerFlags" to outer?.let { "0x" + Integer.toHexString(it.flags) },
+                "extras" to intent.extras?.keySet()?.sorted()?.joinToString(","),
+                "stream" to uri,
+                "bytes" to file.length(),
+                "textChars" to text.length,
+                "identifier" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) intent.identifier else null,
+                "handlers" to handlers(context, intent),
+            )
+            if (outer == null) context.startActivity(intent) else context.startActivity(outer)
+            SendLog.add("share.started", "jid" to jid)
             Result.Opened
-        } catch (_: ActivityNotFoundException) {
+        } catch (e: ActivityNotFoundException) {
+            SendLog.add("share.failed", "jid" to jid, "error" to e.toString())
             Result.Failed("WhatsApp isn't installed on this phone.")
         } catch (e: Exception) {
+            SendLog.add("share.failed", "jid" to jid, "error" to e.toString())
             Result.Failed("Couldn't open WhatsApp: ${e.message}")
         }
+    }
+
+    /** WhatsApp's version, for the send log. */
+    fun version(context: Context, pkg: String): String = try {
+        context.packageManager.getPackageInfo(pkg, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "missing"
+    }
+
+    /** Which of WhatsApp's screens can take this share, for the send log. */
+    private fun handlers(context: Context, intent: Intent): String = try {
+        context.packageManager.queryIntentActivities(intent, 0).joinToString(",") { it.activityInfo.name }.ifEmpty { "none" }
+    } catch (e: Exception) {
+        "error:${e.javaClass.simpleName}"
     }
 }

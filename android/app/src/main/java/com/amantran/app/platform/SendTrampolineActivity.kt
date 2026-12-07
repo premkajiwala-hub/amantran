@@ -25,6 +25,16 @@ class SendTrampolineActivity : Activity() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(EXTRA_SHARE)
         }
+        val askedAt = intent.getLongExtra(EXTRA_ASKED_AT, 0L)
+        SendLog.add(
+            "trampoline",
+            "task" to taskId,
+            "root" to isTaskRoot,
+            "restored" to (savedInstanceState != null),
+            "hasShare" to (share != null),
+            "jid" to share?.getStringExtra("jid"),
+            "lateMs" to if (askedAt > 0) android.os.SystemClock.elapsedRealtime() - askedAt else null,
+        )
         // Only shares Amantran built itself, for WhatsApp, are passed on.
         if (savedInstanceState == null && share != null && share.action == Intent.ACTION_SEND &&
             share.`package` in setOf(com.amantran.app.model.Project.WHATSAPP, com.amantran.app.model.Project.WHATSAPP_BUSINESS)
@@ -43,8 +53,10 @@ class SendTrampolineActivity : Activity() {
             }
             try {
                 startActivity(share)
-            } catch (_: Exception) {
+                SendLog.add("trampoline.started", "jid" to share.getStringExtra("jid"), "clip" to (share.clipData != null), "flags" to "0x" + Integer.toHexString(share.flags))
+            } catch (e: Exception) {
                 // WhatsApp went missing between the check and the tap; the panel stays as it is.
+                SendLog.add("trampoline.failed", "jid" to share.getStringExtra("jid"), "error" to e.toString())
             }
         }
         finish()
@@ -58,5 +70,8 @@ class SendTrampolineActivity : Activity() {
 
     companion object {
         const val EXTRA_SHARE = "com.amantran.app.SHARE"
+
+        /** When the panel asked for this share, to log how late the screen started. */
+        const val EXTRA_ASKED_AT = "com.amantran.app.ASKED_AT"
     }
 }

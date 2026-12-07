@@ -34,6 +34,7 @@ import com.amantran.app.platform.CardPainter
 import com.amantran.app.platform.Phonebook
 import com.amantran.app.platform.NextGuestBubble
 import com.amantran.app.platform.OnDeviceTranslator
+import com.amantran.app.platform.SendLog
 import com.amantran.app.platform.WhatsApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -366,7 +367,10 @@ class AppController(private val app: Application) {
         var duplicates = 0
         for ((name, phone, onWhatsApp) in rows) {
             val guest = ProjectLogic.makeGuest(name, phone, onWhatsApp, source, snapshot)
-            if (guest.e164 != null && !existing.add(guest.e164)) {
+            val duplicate = guest.e164 != null && !existing.add(guest.e164)
+            // The number exactly as it came in, so a wrong country code or a hidden character can be traced.
+            SendLog.add("import", "guest" to guest.id, "from" to source, "raw" to phone, "e164" to guest.e164, "numStatus" to guest.numberStatus, "onWA" to onWhatsApp, "dup" to duplicate)
+            if (duplicate) {
                 duplicates++
                 continue
             }
@@ -789,17 +793,27 @@ class AppController(private val app: Application) {
      * Draws the guest's card and opens their WhatsApp chat with it. [launcher] is the screen when
      * sending from Amantran, or the app itself when the bubble sends from inside WhatsApp.
      */
-    suspend fun openWhatsApp(launcher: android.content.Context, guest: Guest, direct: Boolean = true): Boolean {
+    suspend fun openWhatsApp(launcher: android.content.Context, guest: Guest, direct: Boolean = true, trigger: String = "screen"): Boolean {
         panelGuest = guest.id
-        val file = prepareCard(guest) ?: return false
+        val started = System.currentTimeMillis()
+        SendLog.add("open", "trigger" to trigger, "direct" to direct, *describe(_project.value, guest))
+        val file = prepareCard(guest)
+        if (file == null) {
+            SendLog.add("open.noCard", "guest" to guest.id)
+            return false
+        }
         // Asking WhatsApp for a new chat while it's still opening the last one makes it show its
         // contact search, so launches are kept at least this far apart.
         val wait = lastLaunchAt + LAUNCH_GAP_MS - System.currentTimeMillis()
         if (wait > 0) delay(wait)
         // The host moved on to another guest while this card was being drawn.
-        if (panelGuest != guest.id) return false
+        if (panelGuest != guest.id) {
+            SendLog.add("open.dropped", "guest" to guest.id, "panelNow" to panelGuest)
+            return false
+        }
         val p = _project.value
         val g = p.guests.firstOrNull { it.id == guest.id } ?: guest
+        SendLog.add("open.go", "guest" to g.id, "cardMs" to (System.currentTimeMillis() - started - maxOf(wait, 0L)), "gapWaitMs" to maxOf(wait, 0L), "sinceLastMs" to if (lastLaunchAt > 0) System.currentTimeMillis() - lastLaunchAt else null)
         val result = WhatsApp.share(launcher, file, ProjectLogic.messageFor(p, g), if (direct) g.e164 else null, p.whatsappPackage)
         lastLaunchAt = System.currentTimeMillis()
         if (result is WhatsApp.Result.Failed) {
@@ -838,8 +852,28 @@ class AppController(private val app: Application) {
 
     /** Called when Amantran comes back to the front, e.g. after WhatsApp. */
     fun onResumed() {
+        SendLog.add("app.front", "awaiting" to awaiting, "panelGuest" to panelGuest, "panelShown" to NextGuestBubble.isShowing)
         NextGuestBubble.hide(app)
         askAboutAwaiting()
+    }
+
+    /** A guest as the send log records them. */
+    private fun describe(p: Project, g: Guest): Array<Pair<String, Any?>> {
+        val route = SendQueue.route(p)
+        val now = p.guests.firstOrNull { it.id == g.id } ?: g
+        return arrayOf(
+            "guest" to now.id,
+            "pos" to "${route.indexOfFirst { it.id == now.id } + 1}/${route.size}",
+            "name" to now.name,
+            "phone" to now.phone,
+            "e164" to now.e164,
+            "numStatus" to now.numberStatus,
+            "onWA" to now.onWhatsApp,
+            "from" to now.source,
+            "status" to now.sendStatus,
+            "lang" to now.language.code,
+            "pkg" to p.whatsappPackage,
+        )
     }
 
     /** Asks "Did it send?" about the guest whose chat was opened, until the host answers. */
@@ -848,10 +882,11 @@ class AppController(private val app: Application) {
         if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) _confirm.value = id else setAwaiting(null)
     }
 
-    private fun sendNextFromBubble(after: String?) {
+    private fun sendNextFromBubble(after: String?, trigger: String) {
         val p = _project.value
         val next = SendQueue.nextWaiting(p, after)
         if (next == null) {
+            SendLog.add("panel.end", "after" to after, "remaining" to SendQueue.remaining(p), "allSent" to SendQueue.allSent(p))
             panelGuest = after
             // "All sent" only when every guest really has their card; skipped ones can still be
             // reached with Previous and Next.
@@ -866,14 +901,14 @@ class AppController(private val app: Application) {
             NextGuestBubble.show(app, state, bubbleActions)
             return
         }
-        openFromBubble(next)
+        openFromBubble(next, trigger)
     }
 
     /**
      * Opens a guest's chat from the panel. Quick taps on Previous or Next only move through the
      * list; the chat opens once the host stops on a guest, so WhatsApp gets one request at a time.
      */
-    private fun openFromBubble(guest: Guest) {
+    private fun openFromBubble(guest: Guest, trigger: String) {
         panelGuest = guest.id
         setAwaiting(null)
         NextGuestBubble.show(
@@ -881,36 +916,59 @@ class AppController(private val app: Application) {
             NextGuestBubble.State.Preparing(guest.name, neighbour(guest.id, -1) != null, neighbour(guest.id, 1) != null),
             bubbleActions,
         )
+        if (panelOpen?.isActive == true) SendLog.add("open.cancelled", "for" to panelOpenFor, "by" to guest.id)
         panelOpen?.cancel()
+        panelOpenFor = guest.id
         panelOpen = viewModelScope.launch {
             delay(TAP_SETTLE_MS)
-            openWhatsApp(app, guest)
+            openWhatsApp(app, guest, trigger = "panel.$trigger")
         }
+    }
+
+    /** The guest the pending open from the panel is for, for the send log. */
+    private var panelOpenFor: String? = null
+
+    /** What the panel showed when a button was tapped, for the send log. */
+    private fun logTap(button: String, moveTo: Guest? = null) {
+        SendLog.add(
+            "panel.$button",
+            "panelGuest" to panelGuest,
+            "awaiting" to awaiting,
+            "moveTo" to moveTo?.id,
+            "sinceOpenMs" to if (lastLaunchAt > 0) System.currentTimeMillis() - lastLaunchAt else null,
+            "openPending" to (panelOpen?.isActive == true),
+        )
     }
 
     private val bubbleActions: NextGuestBubble.Actions = object : NextGuestBubble.Actions {
         override fun sent() {
             val id = awaiting ?: panelGuest
+            logTap("sent")
             if (id != null) confirmSent(id, sent = true)
-            sendNextFromBubble(id)
+            sendNextFromBubble(id, "sent")
         }
 
         override fun skip() {
             val id = awaiting ?: panelGuest
+            logTap("skip")
             if (id != null) {
                 if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) setSendStatus(id, SendStatus.SKIPPED)
                 setAwaiting(null)
             }
-            sendNextFromBubble(id)
+            sendNextFromBubble(id, "skip")
         }
 
         // Previous and Next only move between guests not sent yet; they don't change anyone's status.
         override fun previous() {
-            neighbour(panelGuest, -1)?.let { openFromBubble(it) }
+            val to = neighbour(panelGuest, -1)
+            logTap("previous", to)
+            to?.let { openFromBubble(it, "previous") }
         }
 
         override fun next() {
-            neighbour(panelGuest, 1)?.let { openFromBubble(it) }
+            val to = neighbour(panelGuest, 1)
+            logTap("next", to)
+            to?.let { openFromBubble(it, "next") }
         }
 
         override fun openApp() {
