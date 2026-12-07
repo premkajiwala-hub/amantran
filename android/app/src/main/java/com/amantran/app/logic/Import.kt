@@ -4,7 +4,8 @@ package com.amantran.app.logic
 data class ImportRow(val name: String, val phone: String)
 
 object Import {
-    private val PHONE_RUN = Regex("(\\+|00)?\\d[\\d\\s\\-().]{5,}\\d")
+    /** A run of digits in any script, with spaces (no-break ones too), dashes, brackets, dots or invisible marks between. */
+    private val PHONE_RUN = Regex("(?U)\\(?(\\+|00)?\\(?\\d[\\d\\s\\p{Pd}\\p{Cf}().]{5,}\\d")
 
     /**
      * Parses a pasted list: one guest per line, name and number in either order, separated by a
@@ -22,6 +23,7 @@ object Import {
             }
             val phone = match.value.trim()
             val name = (line.substring(0, match.range.first) + " " + line.substring(match.range.last + 1))
+                .replace(Regex("\\p{Cf}"), "")
                 .replace(Regex("[,\\t:;|]+"), " ")
                 .replace(Regex("\\s[-–]\\s"), " ")
                 .replace(Regex("^[-–\\s]+|[-–\\s]+$"), "")

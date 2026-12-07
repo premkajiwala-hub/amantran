@@ -80,6 +80,16 @@ class PhoneFormatsTest {
     }
 
     @Test
+    fun pastedListsKeepNumbersWithHiddenCharactersAndOtherScripts() {
+        val rows = com.amantran.app.logic.Import.pastedList(
+            "Raj 98250 12345\nPriya ‪+91 98250 12345‬\nAmit ૯૮૨૫૦ ૧૨૩૪૫\nNeha - ९८२५०-१२३४५\nRavi, 98250–12345\nUS Uncle (617) 555-1234\n",
+        )
+        assertEquals(listOf("Raj", "Priya", "Amit", "Neha", "Ravi", "US Uncle"), rows.map { it.name })
+        rows.dropLast(1).forEach { assertEquals(it.name, raj, Phone.check(it.phone).e164) }
+        assertEquals(NumberStatus.NEEDS_CC, Phone.check(rows.last().phone).status)
+    }
+
+    @Test
     fun digitsAndLastTen() {
         assertEquals("919825012345", Phone.digits("919825012345@s.whatsapp.net"))
         assertEquals("919825012345", Phone.digits("+91 98250 12345"))
