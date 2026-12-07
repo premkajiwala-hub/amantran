@@ -35,6 +35,7 @@ import com.amantran.app.platform.Phonebook
 import com.amantran.app.platform.NextGuestBubble
 import com.amantran.app.platform.OnDeviceTranslator
 import com.amantran.app.platform.SendLog
+import com.amantran.app.logic.WhatsAppNumbers
 import com.amantran.app.platform.WhatsApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +157,7 @@ class AppController(private val app: Application) {
             _loaded.value = true
             // Amantran was closed while a guest's chat was open: ask whether it was sent.
             askAboutAwaiting()
+            if (loaded.step in setOf(Step.NAMES, Step.LANGUAGES, Step.REVIEW, Step.SEND)) refreshWhatsAppNumbers()
         }
     }
 
@@ -189,8 +191,37 @@ class AppController(private val app: Application) {
             Step.REVIEW -> {
                 ensureTagTranslations()
                 ProjectLogic.languagesInUse(_project.value).forEach { spellGuestNames(it) }
+                refreshWhatsAppNumbers()
             }
+            Step.NAMES, Step.SEND -> refreshWhatsAppNumbers()
             else -> Unit
+        }
+    }
+
+    /**
+     * Uses the numbers WhatsApp itself lists in the phone's contacts: a guest WhatsApp knows gets
+     * WhatsApp's exact number (fixing a wrong or missing country code) and is marked as on WhatsApp.
+     * Only reads the phone's contacts if Amantran may; nothing leaves the phone.
+     */
+    fun refreshWhatsAppNumbers() {
+        val allowed = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!allowed || _project.value.guests.isEmpty()) return
+        viewModelScope.launch {
+            val index = try {
+                withContext(Dispatchers.IO) { WhatsAppNumbers.Index(WhatsAppNumbers.fromJids(Phonebook.whatsappJids(context))) }
+            } catch (e: Exception) {
+                SendLog.add("wa.numbers.failed", "error" to e.toString())
+                return@launch
+            }
+            val before = _project.value
+            val (after, changes) = WhatsAppNumbers.apply(before, index)
+            val marked = after.guests.zip(before.guests).count { (a, b) -> a.onWhatsApp == true && b.onWhatsApp != true }
+            SendLog.add("wa.numbers", "listed" to index.all.size, "guests" to before.guests.size, "markedOnWA" to marked, "numbersFixed" to changes.size)
+            changes.forEach { SendLog.add("wa.number.fixed", "guest" to it.guestId, "was" to it.before, "now" to it.after) }
+            if (changes.isEmpty() && marked == 0) return@launch
+            update { WhatsAppNumbers.apply(it, index).first }
+            saveNow()
         }
     }
 
@@ -377,6 +408,7 @@ class AppController(private val app: Application) {
             fresh += guest
         }
         update { it.copy(guests = it.guests + fresh) }
+        if (fresh.isNotEmpty()) refreshWhatsAppNumbers()
         return AddResult(fresh.size, duplicates)
     }
 

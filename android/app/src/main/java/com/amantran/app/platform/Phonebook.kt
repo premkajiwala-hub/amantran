@@ -25,23 +25,30 @@ object Phonebook {
 
     private fun last10(digits: String) = if (digits.length > 10) digits.substring(digits.length - 10) else digits
 
-    fun read(context: Context): PhonebookResult {
-        val resolver = context.contentResolver
-
-        // Numbers WhatsApp has marked as WhatsApp users, e.g. "919876543210@s.whatsapp.net".
-        val whatsappNumbers = HashSet<String>()
-        resolver.query(
+    /**
+     * WhatsApp's own chat ids for the people it found in the phone's contacts, e.g.
+     * "919876543210@s.whatsapp.net": exactly the numbers WhatsApp can open a chat with.
+     */
+    fun whatsappJids(context: Context): List<String> {
+        val jids = ArrayList<String>()
+        context.contentResolver.query(
             ContactsContract.Data.CONTENT_URI,
             arrayOf(ContactsContract.Data.DATA1),
             "${ContactsContract.Data.MIMETYPE} IN (?,?)",
             WHATSAPP_PROFILE_MIMETYPES,
             null,
-        )?.use { c ->
-            while (c.moveToNext()) {
-                val jid = c.getString(0) ?: continue
-                val at = jid.indexOf('@')
-                if (at > 0) whatsappNumbers += last10(Phone.digits(jid.substring(0, at)))
-            }
+        )?.use { c -> while (c.moveToNext()) c.getString(0)?.let { jids += it } }
+        return jids
+    }
+
+    fun read(context: Context): PhonebookResult {
+        val resolver = context.contentResolver
+
+        // Numbers WhatsApp has marked as WhatsApp users, e.g. "919876543210@s.whatsapp.net".
+        val whatsappNumbers = HashSet<String>()
+        for (jid in whatsappJids(context)) {
+            val at = jid.indexOf('@')
+            if (at > 0) whatsappNumbers += last10(Phone.digits(jid.substring(0, at)))
         }
 
         // Contacts WhatsApp has linked to its own account on this phone.
