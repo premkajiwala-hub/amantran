@@ -219,7 +219,7 @@ fun SendScreen(vm: AppController, project: Project) {
                 if (filter != null) TextButton(onClick = { filter = null }) { Text(t("Show all", "सभी दिखाएँ", "બધા બતાવો")) }
             }
         }
-        val shownGuests = filter?.let { f -> guests.filter { f.matches(it) } } ?: guests
+        val shownGuests = filter?.let { f -> guests.filter { f.matches(it, guests) } } ?: guests
         if (shownGuests.isEmpty()) item { Banner(t("No guests here.", "यहाँ कोई मेहमान नहीं।", "અહીં કોઈ મહેમાન નથી.")) }
         items(shownGuests, key = { it.id }) { g ->
             SendRow(
@@ -362,11 +362,13 @@ enum class StatusFilter {
             WAITING -> t("Waiting", "बाकी", "બાકી")
         }
 
-    fun matches(g: Guest): Boolean = when (this) {
+    fun matches(g: Guest, all: List<Guest>): Boolean = when (this) {
         SENT -> g.sendStatus == SendStatus.SENT
         SKIPPED -> g.sendStatus == SendStatus.SKIPPED
         FAILED -> g.sendStatus == SendStatus.FAILED || g.sendStatus == SendStatus.NOT_ON_WHATSAPP
-        WAITING -> g.sendStatus == SendStatus.PENDING
+        // Guests held back (a landline, no usable number...) wait on the Names step, not here,
+        // so Waiting agrees with "remaining".
+        WAITING -> g.sendStatus == SendStatus.PENDING && blockingIssue(g, all) == null
     }
 }
 
@@ -391,7 +393,7 @@ private fun StatusSection(guests: List<Guest>, selected: StatusFilter?, onFilter
                         .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(guests.count { f.matches(it) }.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = fg)
+                    Text(guests.count { f.matches(it, guests) }.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = fg)
                     Text(f.label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
                 }
             }
