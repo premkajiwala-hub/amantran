@@ -858,11 +858,21 @@ class AppController(private val app: Application) {
             return false
         }
         setAwaiting(g.id)
-        if (NextGuestBubble.canShow(app)) showWaiting(g.id)
+        if (NextGuestBubble.canShow(app)) {
+            showWaiting(g.id, ready = false)
+            // Sent and Skip come alive once the chat has had a moment to open.
+            viewModelScope.launch {
+                delay(SENT_GUARD_MS)
+                if (awaiting == g.id && panelGuest == g.id && NextGuestBubble.isShowing) showWaiting(g.id)
+            }
+        }
         return true
     }
 
-    private fun showWaiting(id: String) {
+    /** True for a tap on Sent or Skip that comes too soon after a chat opened to be real. */
+    private fun tooSoonAfterOpen(): Boolean = lastLaunchAt > 0 && System.currentTimeMillis() - lastLaunchAt < SENT_GUARD_MS
+
+    private fun showWaiting(id: String, ready: Boolean = true) {
         val p = _project.value
         val g = p.guests.firstOrNull { it.id == id } ?: return
         NextGuestBubble.show(
@@ -870,6 +880,7 @@ class AppController(private val app: Application) {
             NextGuestBubble.State.Waiting(
                 g.name, SendQueue.remaining(p), SendQueue.total(p),
                 neighbour(g.id, -1) != null, neighbour(g.id, 1) != null, g.sendStatus == SendStatus.SENT,
+                ready = ready,
             ),
             bubbleActions,
         )
@@ -974,6 +985,10 @@ class AppController(private val app: Application) {
 
     private val bubbleActions: NextGuestBubble.Actions = object : NextGuestBubble.Actions {
         override fun sent() {
+            if (tooSoonAfterOpen()) {
+                logTap("sent.ignored")
+                return
+            }
             val id = awaiting ?: panelGuest
             logTap("sent")
             if (id != null) confirmSent(id, sent = true)
@@ -981,6 +996,10 @@ class AppController(private val app: Application) {
         }
 
         override fun skip() {
+            if (tooSoonAfterOpen()) {
+                logTap("skip.ignored")
+                return
+            }
             val id = awaiting ?: panelGuest
             logTap("skip")
             if (id != null) {
@@ -1067,6 +1086,9 @@ private const val TAP_SETTLE_MS = 450L
 
 /** The least time between two chats being opened in WhatsApp. */
 private const val LAUNCH_GAP_MS = 1500L
+
+/** How long after a chat opens before the panel's Sent and Skip count. */
+private const val SENT_GUARD_MS = 1500L
 
 /** How long after the host stops typing out-of-date translations are made again. */
 private const val REFRESH_AFTER_MS = 1200L

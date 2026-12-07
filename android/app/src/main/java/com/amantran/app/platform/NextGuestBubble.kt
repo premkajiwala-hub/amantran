@@ -37,11 +37,13 @@ object NextGuestBubble {
     sealed interface State {
         /**
          * A guest's chat is open. [remaining] of [total] guests aren't sent yet. [alreadySent] when
-         * the guest was marked sent some other way meanwhile.
+         * the guest was marked sent some other way meanwhile. Until [ready], the chat has only just
+         * opened, so Sent and Skip wait: a quick double tap can't mark a guest who never got the card.
          */
         data class Waiting(
             val name: String, val remaining: Int, val total: Int,
             val hasPrevious: Boolean, val hasNext: Boolean, val alreadySent: Boolean,
+            val ready: Boolean = true,
         ) : State
         data class Preparing(val name: String, val hasPrevious: Boolean, val hasNext: Boolean) : State
         /** Every guest has their card. */
@@ -256,8 +258,10 @@ object NextGuestBubble {
                 body.text = if (state.alreadySent) t("${state.name} · already sent", "${state.name} · पहले ही भेजा", "${state.name} · પહેલેથી મોકલ્યું")
                 else t("Sending to ${state.name}", "${state.name} को भेज रहे हैं", "${state.name} ને મોકલીએ છીએ")
                 hint.text = t("Tap Send in WhatsApp, then Sent · next guest here.", "WhatsApp में Send दबाएँ, फिर यहाँ भेजा · अगला मेहमान दबाएँ।", "WhatsApp માં Send દબાવો, પછી અહીં મોકલ્યું · આગળનો મહેમાન દબાવો.")
-                outer.addView(app.button(t("✓  Sent · next guest", "✓  भेजा · अगला मेहमान", "✓  મોકલ્યું · આગળનો મહેમાન"), green, Color.WHITE) { actions.sent() }, full)
-                outer.addView(navRow(state.hasPrevious, state.hasNext, withSkip = true), full)
+                outer.addView(app.button(t("✓  Sent · next guest", "✓  भेजा · अगला मेहमान", "✓  મોકલ્યું · આગળનો મહેમાન"), green, Color.WHITE) { if (state.ready) actions.sent() }.apply {
+                    if (!state.ready) { alpha = 0.35f; isClickable = false }
+                }, full)
+                outer.addView(navRow(state.hasPrevious, state.hasNext, withSkip = true, skipEnabled = state.ready), full)
             }
             is State.Preparing -> {
                 body.text = com.amantran.app.model.t("Opening ${state.name}…", "${state.name} खुल रहा है…", "${state.name} ખૂલે છે…")
