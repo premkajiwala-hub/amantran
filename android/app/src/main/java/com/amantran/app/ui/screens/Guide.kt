@@ -292,7 +292,9 @@ private fun stepColor(step: Step): Color = when (step) {
     Step.CARD -> Palette.Rose
     Step.GUESTS -> Color(0xFFFF8A3D)
     Step.NAMES -> Color(0xFFE0A800)
+    Step.LANGUAGES -> Color(0xFF8E5BD9)
     Step.MESSAGE -> Palette.Blue
+    Step.REVIEW -> Color(0xFF13A8A8)
     Step.SEND -> Palette.Green
 }
 
@@ -313,10 +315,20 @@ private fun stepHelp(step: Step): String = when (step) {
         "कार्ड के लिए नाम ठीक किए गए हैं। नाम या नंबर सुधारने के लिए मेहमान पर टैप करें, या एक टैप में श्री, भाई, बेन या & Family जोड़ें।",
         "કાર્ડ માટે નામ સુધારાયા છે. નામ કે નંબર સુધારવા મહેમાન પર ટૅપ કરો, અથવા એક ટૅપમાં શ્રી, ભાઈ, બેન કે & Family ઉમેરો.",
     )
+    Step.LANGUAGES -> t(
+        "Put each guest into English, Hindi or Gujarati. They get the message in that language, and their name on the card in its letters.",
+        "हर मेहमान को English, हिन्दी या ગુજરાતી में रखें। उन्हें उसी भाषा में संदेश मिलेगा, और कार्ड पर नाम उसी लिपि में।",
+        "દરેક મહેમાનને English, हिन्दी કે ગુજરાતીમાં મૂકો. તેમને એ જ ભાષામાં સંદેશ મળશે, અને કાર્ડ પર નામ એ જ લિપિમાં.",
+    )
     Step.MESSAGE -> t(
-        "Pick a language and write your message. Tap Guest's name, Date or Your own to put a tag where the cursor is.",
-        "भाषा चुनें और अपना संदेश लिखें। कर्सर की जगह टैग डालने के लिए मेहमान का नाम, तारीख या अपना दबाएँ।",
-        "ભાષા પસંદ કરો અને તમારો સંદેશ લખો. કર્સરની જગ્યાએ ટૅગ ઉમેરવા મહેમાનનું નામ, તારીખ કે પોતાનું દબાવો.",
+        "Each language has its own tab. Write your message in one, then use Translate from in the others. Tap Guest's name, Date or Your own to put a tag where the cursor is.",
+        "हर भाषा का अपना टैब है। एक में संदेश लिखें, फिर बाकी में \"इससे अनुवाद\" दबाएँ। कर्सर की जगह टैग डालने के लिए मेहमान का नाम, तारीख या अपना दबाएँ।",
+        "દરેક ભાષાનું પોતાનું ટૅબ છે. એકમાં સંદેશ લખો, પછી બાકીમાં \"આમાંથી અનુવાદ\" દબાવો. કર્સરની જગ્યાએ ટૅગ ઉમેરવા મહેમાનનું નામ, તારીખ કે પોતાનું દબાવો.",
+    )
+    Step.REVIEW -> t(
+        "See who gets which message, grouped by language. Tap a guest to see their exact card and message, then tap Start sending.",
+        "देखें किसे कौन सा संदेश मिलेगा, भाषा के हिसाब से। किसी मेहमान पर टैप करके उनका कार्ड और संदेश देखें, फिर भेजना शुरू करें दबाएँ।",
+        "જુઓ કોને કયો સંદેશ મળશે, ભાષા પ્રમાણે. કોઈ મહેમાન પર ટૅપ કરીને તેમનું કાર્ડ અને સંદેશ જુઓ, પછી મોકલવાનું શરૂ કરો દબાવો.",
     )
     Step.SEND -> t(
         "Tap Send Message on WhatsApp. Their chat opens with the card and message; press WhatsApp's Send, then Sent · next guest.",

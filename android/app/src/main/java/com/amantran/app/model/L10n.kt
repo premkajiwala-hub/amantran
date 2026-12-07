@@ -26,7 +26,9 @@ val Step.label: String
         Step.CARD -> t("Your card", "आपका कार्ड", "તમારું કાર્ડ")
         Step.GUESTS -> t("Guests", "मेहमान", "મહેમાનો")
         Step.NAMES -> t("Check names", "नाम जाँचें", "નામ તપાસો")
+        Step.LANGUAGES -> t("Guest languages", "मेहमानों की भाषा", "મહેમાનોની ભાષા")
         Step.MESSAGE -> t("Message", "संदेश", "સંદેશ")
+        Step.REVIEW -> t("Final check", "आख़िरी जाँच", "છેલ્લી તપાસ")
         Step.SEND -> t("Send", "भेजें", "મોકલો")
     }
 
@@ -36,7 +38,9 @@ val Step.shortLabel: String
         Step.CARD -> t("card", "कार्ड", "કાર્ડ")
         Step.GUESTS -> t("guests", "मेहमान", "મહેમાનો")
         Step.NAMES -> t("names", "नाम", "નામ")
+        Step.LANGUAGES -> t("languages", "भाषा", "ભાષા")
         Step.MESSAGE -> t("message", "संदेश", "સંદેશ")
+        Step.REVIEW -> t("final check", "आख़िरी जाँच", "છેલ્લી તપાસ")
         Step.SEND -> t("send", "भेजना", "મોકલવું")
     }
 

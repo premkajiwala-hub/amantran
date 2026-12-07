@@ -1,6 +1,7 @@
 package com.amantran.app.data
 
 import com.amantran.app.logic.ProjectLogic
+import com.amantran.app.logic.Messages
 import com.amantran.app.logic.Templates
 import com.amantran.app.model.EventFunction
 import com.amantran.app.model.Lang
@@ -173,7 +174,7 @@ class ServerApi(private val settings: SettingsStore) {
                 }
             }
             if (slots.none { it.kind == SlotKind.NAME }) slots.add(0, project.nameSlot ?: TextSlot.defaultName())
-            val msgLang = if (project.message.edited) project.message.language else lang
+            val msgLang = if (Messages.hasOwn(project.message)) project.message.language else lang
             val couple = if (msgLang == Lang.EN) reading.coupleNamesEnglish.ifBlank { reading.coupleNames }
             else reading.coupleNames.ifBlank { reading.coupleNamesEnglish }
             val values = project.tagValues.toMutableMap()
@@ -188,7 +189,7 @@ class ServerApi(private val settings: SettingsStore) {
                 namePlaced = false,
                 cardLanguage = lang,
                 tagValues = values,
-                message = if (project.message.edited) project.message else project.message.copy(language = lang, body = Templates.DEFAULTS.getValue(lang)),
+                message = if (Messages.hasOwn(project.message)) project.message else project.message.copy(language = lang),
             )
         }
     }

@@ -15,7 +15,9 @@ import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.TranslationCheckFailed
 import com.amantran.app.logic.MessageTranslator
-import com.amantran.app.logic.MessageVersions
+import com.amantran.app.logic.Messages
+import com.amantran.app.logic.SendQueue
+import com.amantran.app.model.MessageOrigin
 import com.amantran.app.logic.Translit
 import com.amantran.app.model.CardInfo
 import com.amantran.app.model.Guest
@@ -129,12 +131,11 @@ class AppController(private val app: Application) {
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<UiMessage> = _messages
 
-    /** The guest whose WhatsApp chat was opened; marked sent when the host comes back. */
-    private var awaitingReturn: String? = null
-
     private var fullCard: Pair<Long, Bitmap>? = null
     private val cardLock = Mutex()
     private var saveJob: Job? = null
+    /** One save at a time, each writing the project as it is then. */
+    private val saveLock = Mutex()
 
     init {
         viewModelScope.launch {
@@ -152,6 +153,8 @@ class AppController(private val app: Application) {
             _preview.value = preview
             if (!settings.onboarded) _overlay.value = Overlay.WELCOME
             _loaded.value = true
+            // Amantran was closed while a guest's chat was open: ask whether it was sent.
+            askAboutAwaiting()
         }
     }
 
@@ -166,7 +169,7 @@ class AppController(private val app: Application) {
         saveJob?.cancel()
         saveJob = viewModelScope.launch(Dispatchers.IO) {
             delay(400)
-            store.save(_project.value)
+            saveLock.withLock { store.save(_project.value) }
         }
     }
 
@@ -174,11 +177,21 @@ class AppController(private val app: Application) {
     fun saveNow() {
         if (!_loaded.value) return
         saveJob?.cancel()
-        val snapshot = _project.value
-        viewModelScope.launch(Dispatchers.IO) { store.save(snapshot) }
+        viewModelScope.launch(Dispatchers.IO) { saveLock.withLock { store.save(_project.value) } }
     }
 
-    fun goTo(step: Step) = update { it.copy(step = step) }
+    fun goTo(step: Step) {
+        update { it.copy(step = step) }
+        when (step) {
+            Step.LANGUAGES -> ProjectLogic.languagesInUse(_project.value).forEach { spellGuestNames(it) }
+            Step.MESSAGE -> showLanguage(_project.value.message.language)
+            Step.REVIEW -> {
+                ensureTagTranslations()
+                ProjectLogic.languagesInUse(_project.value).forEach { spellGuestNames(it) }
+            }
+            else -> Unit
+        }
+    }
 
     fun openOverlay(o: Overlay) {
         _overlay.value = o
@@ -201,8 +214,13 @@ class AppController(private val app: Application) {
     }
 
     fun startOver() {
+        saveJob?.cancel()
+        translations.values.forEach { it.cancel() }
+        translations.clear()
+        _translating.value = emptySet()
+        _translateErrors.value = emptyMap()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.clear() }
+            withContext(Dispatchers.IO) { saveLock.withLock { store.clear() } }
             fullCard = null
             _preview.value = null
             _project.value = ProjectLogic.newProject()
@@ -420,163 +438,233 @@ class AppController(private val app: Application) {
         bumpEdits()
     }
 
-    /** The host typed or pasted into the message box (see [ProjectLogic.editMessage]). */
-    fun editMessage(text: String) = update { ProjectLogic.editMessage(it, text) }
+    // ---------- Message, one per language ----------
 
-    /**
-     * Shows the message in [lang] when no translating is needed: the host's original in its own
-     * language, or a translation made before. False when it has to be translated first.
-     */
-    fun showStoredLanguage(lang: Lang): Boolean {
-        val shown = ProjectLogic.storedVersion(_project.value, lang) ?: return false
-        update { shown }
-        bumpEdits()
+    /** The host typed or pasted into [lang]'s message box. */
+    fun editMessage(lang: Lang, text: String) {
+        update { ProjectLogic.editMessage(it, lang, text) }
+        // Translations of this message are out of date now; a failed update may work this time.
+        _translateErrors.update { e -> e.filterKeys { k -> _project.value.message.of(k).from != lang } }
+        scheduleRefresh()
+    }
+
+    /** Shows [lang]'s message on the Message step. */
+    fun showLanguage(lang: Lang) {
+        if (_project.value.message.language != lang) {
+            update { it.copy(message = it.message.copy(language = lang)) }
+            bumpEdits()
+        }
         spellGuestNames(lang)
-        return true
+        ensureTagTranslations()
+        refreshStale()
     }
+
+    /** Running translations, by the language being written. */
+    private val translations = mutableMapOf<Lang, Job>()
+
+    /** The languages being translated into; their boxes show it and can't be typed in. */
+    private val _translating = MutableStateFlow<Set<Lang>>(emptySet())
+    val translating: StateFlow<Set<Lang>> = _translating.asStateFlow()
+
+    /** Why the last translation into a language failed, until it's tried again. */
+    private val _translateErrors = MutableStateFlow<Map<Lang, String>>(emptyMap())
+    val translateErrors: StateFlow<Map<Lang, String>> = _translateErrors.asStateFlow()
 
     /**
-     * The host is leaving a translation they changed: their text is a new message (the translations
-     * of the old one are dropped) or a correction of the translation (the original stays).
+     * Translates [from]'s message into [target], with the values of its tags. A message the
+     * host wrote in [target] is replaced only because they asked, and "Undo" puts it back; with
+     * [auto] (bringing an out-of-date translation up to date) the host's own text is never touched.
+     * A newer request for [target] replaces this one, and the result is dropped if either message
+     * changed meanwhile.
      */
-    fun settleMessage(newMessage: Boolean) = update { p ->
-        p.copy(message = if (newMessage) MessageVersions.asNewMessage(p.message) else MessageVersions.asCorrection(p.message))
-    }
-
-    /** Replaces the host's message with the ready-made one in [lang]. */
-    fun useReadyMade(lang: Lang) {
-        update { ProjectLogic.readyMade(it, lang) }
-        bumpEdits()
-        spellGuestNames(lang)
-    }
-
-    /**
-     * Translates the host's original message (and the values of its tags) into [target] and keeps
-     * the translation, so switching back and forth never translates a translation. The original
-     * itself is never changed. A translation that fails its checks isn't shown.
-     */
-    fun translateMessage(target: Lang) {
+    fun translateInto(target: Lang, from: Lang, auto: Boolean = false) {
         val p0 = _project.value
-        val m = p0.message
-        val source = m.original ?: m.body
-        val from = if (m.original != null) m.originalLanguage else MessageTranslate.languageOf(source, m.language)
-        val own = if (m.original != null) m else MessageVersions.own(source, from)
-        // Only the latest language tapped counts: an earlier translation still running is dropped.
-        translation?.cancel()
-        _translating.value = target
-        translation = viewModelScope.launch {
+        val before = p0.message.of(target)
+        val source = p0.message.of(from).body
+        if (source.isBlank() || target == from) return
+        if (auto && before.origin == MessageOrigin.EDITED) return
+        translations.remove(target)?.cancel()
+        _translateErrors.update { it - target }
+        _translating.update { it + target }
+        // Started only once it's recorded, so a translation that finishes at once still clears up.
+        val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val known = knownNames(p0)
-                val body = if (from == target) source else translate(source, from, target, known)
-                val values = translateValues(p0, target, known)
-                // The message was changed meanwhile: this translation is of the old one.
-                if (_project.value.message != m) return@launch
+                val body = Messages.readyMadeIn(source, target) ?: translate(source, from, target, known)
+                val values = translateValues(p0, target, known, valuesToTranslate(p0, target))
+                val now = _project.value.message
+                if (now.of(from).body != source || now.of(target) != before) return@launch
                 update { p ->
                     p.copy(
-                        message = if (target == from) own.copy(language = target, body = source) else MessageVersions.withTranslation(own, target, body),
-                        tagTranslations = p.tagTranslations + (target to values),
+                        message = Messages.withTranslation(p.message, target, from, source, body),
+                        tagTranslations = p.tagTranslations + (target to (p.tagTranslations[target].orEmpty() + values.filterKeys { k -> p.tagValues[k] == p0.tagValues[k] })),
                     )
                 }
                 bumpEdits()
                 spellGuestNames(target)
+                if (before.origin == MessageOrigin.EDITED && before.body.isNotBlank() && before.body != body) {
+                    message(
+                        t("Your ${target.english} message was replaced by a translation from ${from.english}.", "आपका ${target.native} संदेश ${from.native} के अनुवाद से बदला गया।", "તમારો ${target.native} સંદેશ ${from.native} ના અનુવાદથી બદલાયો."),
+                        t("Undo", "वापस लें", "પાછું લો"),
+                    ) {
+                        update { p -> p.copy(message = p.message.copy(texts = p.message.texts + (target to before))) }
+                        bumpEdits()
+                    }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: TranslationCheckFailed) {
-                message(t("Couldn't translate this message reliably, so it's unchanged.", "यह संदेश ठीक से अनुवाद नहीं हो पाया, इसलिए नहीं बदला।", "આ સંદેશનો બરાબર અનુવાદ ન થયો, એટલે બદલ્યો નથી."))
+                failTranslation(target, t("Couldn't translate this message reliably, so it's unchanged.", "यह संदेश ठीक से अनुवाद नहीं हो पाया, इसलिए नहीं बदला।", "આ સંદેશનો બરાબર અનુવાદ ન થયો, એટલે બદલ્યો નથી."))
             } catch (e: Exception) {
-                message(t("Couldn't translate. Check the internet (the first time downloads the language) and try again.", "अनुवाद नहीं हो पाया। इंटरनेट जाँचें (पहली बार भाषा डाउनलोड होती है) और फिर कोशिश करें।", "અનુવાદ ન થયો. ઇન્ટરનેટ તપાસો (પહેલી વાર ભાષા ડાઉનલોડ થાય છે) અને ફરી પ્રયત્ન કરો."))
+                failTranslation(target, t("Couldn't translate. Check the internet (the first time downloads the language) and try again.", "अनुवाद नहीं हो पाया। इंटरनेट जाँचें (पहली बार भाषा डाउनलोड होती है) और फिर कोशिश करें।", "અનુવાદ ન થયો. ઇન્ટરનેટ તપાસો (પહેલી વાર ભાષા ડાઉનલોડ થાય છે) અને ફરી પ્રયત્ન કરો."))
             } finally {
-                if (translation == coroutineContext[Job]) _translating.value = null
+                if (translations[target] == coroutineContext[Job]) {
+                    translations.remove(target)
+                    _translating.update { it - target }
+                }
             }
+        }
+        translations[target] = job
+        job.start()
+    }
+
+    private fun failTranslation(lang: Lang, why: String) {
+        _translateErrors.update { it + (lang to why) }
+        message(why)
+    }
+
+    private var refreshJob: Job? = null
+
+    /** Shortly after the host stops typing, out-of-date translations are made again. */
+    private fun scheduleRefresh() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            delay(REFRESH_AFTER_MS)
+            refreshStale()
         }
     }
 
-    private var translation: Job? = null
-
-    /** The language the message is being translated into, or null. The message box shows it. */
-    private val _translating = MutableStateFlow<Lang?>(null)
-    val translating: StateFlow<Lang?> = _translating.asStateFlow()
-
-    /**
-     * The host tapped a language: an empty box just switches, a ready-made message becomes that
-     * language's ready-made one, and the host's own message is shown as stored or translated.
-     */
-    fun switchMessageLanguage(lang: Lang) {
+    /** Remakes translations whose source message changed. The host's own messages are never touched. */
+    fun refreshStale() {
         val m = _project.value.message
-        if (lang == (_translating.value ?: m.language)) return
-        when (val s = MessageVersions.switchTo(m, lang)) {
-            is MessageVersions.Switch.Show -> {
-                translation?.cancel()
-                _translating.value = null
-                update { it.copy(message = s.message) }
-                bumpEdits()
-                spellGuestNames(lang)
-            }
-            MessageVersions.Switch.Translate -> translateMessage(lang)
-        }
+        Messages.staleLanguages(m)
+            .filter { it !in _translating.value && it !in _translateErrors.value }
+            .forEach { l -> translateInto(l, m.of(l).from!!, auto = true) }
     }
 
-    /** Empties the message box; its original goes too. "Undo" puts everything back. */
-    fun clearMessage() {
-        val before = _project.value.message
+    /** The host keeps an out-of-date translation as it is; it's their own message now. */
+    fun keepTranslation(lang: Lang) {
+        translations.remove(lang)?.cancel()
+        _translating.update { it - lang }
+        _translateErrors.update { it - lang }
+        update { it.copy(message = Messages.keep(it.message, lang)) }
+    }
+
+    /** Empties [lang]'s message box. "Undo" puts the message back. */
+    fun clearMessage(lang: Lang) {
+        val before = _project.value.message.of(lang)
         if (before.body.isEmpty()) return
-        translation?.cancel()
-        _translating.value = null
-        update { it.copy(message = MessageVersions.own("", before.language)) }
+        translations.remove(lang)?.cancel()
+        _translating.update { it - lang }
+        update { it.copy(message = Messages.clear(it.message, lang)) }
         bumpEdits()
+        scheduleRefresh()
         message(t("Message cleared", "संदेश मिटाया गया", "સંદેશ સાફ કર્યો"), t("Undo", "वापस लें", "પાછું લો")) {
-            update { it.copy(message = before) }
+            update { p -> p.copy(message = p.message.copy(texts = p.message.texts + (lang to before))) }
             bumpEdits()
         }
     }
 
-    /** The tag values in [target], each translated from what the host typed. */
-    private suspend fun translateValues(p: Project, target: Lang, known: Set<String>): Map<String, String> =
-        p.tagValues.filter { (k, v) ->
-            v.isNotBlank() && !(k == "date" && ProjectLogic.cleanDate(v) != null) && MessageTranslate.languageOf(v, target) != target
-        }.mapValues { (_, v) ->
+    /** Puts the ready-made message back in [lang]; the host's own text can be brought back with "Undo". */
+    fun useReadyMade(lang: Lang) {
+        val before = _project.value.message.of(lang)
+        translations.remove(lang)?.cancel()
+        _translating.update { it - lang }
+        update { it.copy(message = Messages.reset(it.message, lang)) }
+        bumpEdits()
+        scheduleRefresh()
+        if (before.origin == MessageOrigin.EDITED && before.body.isNotBlank()) {
+            message(t("Ready-made message put back", "तैयार संदेश वापस लगाया", "તૈયાર સંદેશ પાછો મૂક્યો"), t("Undo", "वापस लें", "પાછું લો")) {
+                update { p -> p.copy(message = p.message.copy(texts = p.message.texts + (lang to before))) }
+                bumpEdits()
+            }
+        }
+    }
+
+    /** Tag values that need writing in [target]: typed in another language, and not a calendar date. */
+    private fun valuesToTranslate(p: Project, target: Lang): Set<String> = p.tagValues.filter { (k, v) ->
+        v.isNotBlank() && !(k == "date" && ProjectLogic.cleanDate(v) != null) && MessageTranslate.languageOf(v, target) != target
+    }.keys
+
+    /** The values of [keys] in [target], each translated from what the host typed. */
+    private suspend fun translateValues(p: Project, target: Lang, known: Set<String>, keys: Set<String>): Map<String, String> =
+        p.tagValues.filterKeys { it in keys }.mapValues { (_, v) ->
             if (target != Lang.EN && MessageTranslate.looksLikeNames(v)) Translit.toScript(v, target)
             else translate(v, MessageTranslate.languageOf(v, target), target, known)
         }
 
-    private suspend fun translate(text: String, from: Lang, to: Lang, known: Set<String>): String =
-        MessageTranslator.translate(text, from, to, known, other = { t, a, b -> OnDeviceTranslator.translate(t, a, b) }) { OnDeviceTranslator.translate(it, from, to) }
+    private var tagJob: Job? = null
 
     /**
-     * One guest's message in [target], for their edit screen, made from [source] (the text as the
-     * host last wrote it there, never a translation of it). An unchanged message is rebuilt from
-     * the original template in that language. [onDone] gets the text, or null and why it failed.
+     * Makes sure every language guests get has the host's details (the {tag} values) in its own
+     * words, so a Gujarati message doesn't carry an English venue. In the background.
      */
-    fun translateGuestMessage(guest: Guest, source: String, target: Lang, onDone: (String?, String?) -> Unit) {
-        viewModelScope.launch {
-            val shown0 = _project.value
-            // A message written over a translation is translated itself, not the one it replaced.
-            val p = when (MessageVersions.change(shown0.message)) {
-                MessageVersions.Change.NEW_MESSAGE, MessageVersions.Change.UNCLEAR -> shown0.copy(message = MessageVersions.asNewMessage(shown0.message))
-                else -> shown0
-            }
-            val known = knownNames(p)
-            try {
-                val out = if (source == ProjectLogic.templateMessageFor(p, guest)) {
-                    val shown = ProjectLogic.storedVersion(p, target) ?: run {
-                        val m = p.message
-                        val original = m.original ?: m.body
-                        val from = if (m.original != null) m.originalLanguage else MessageTranslate.languageOf(original, m.language)
-                        val body = if (from == target) original else translate(original, from, target, known)
-                        p.copy(message = m.copy(language = target, body = body))
-                    }
-                    val values = p.tagTranslations[target] ?: translateValues(p, target, known)
-                    ProjectLogic.templateMessageFor(shown.copy(tagTranslations = p.tagTranslations + (target to values)), guest)
-                } else {
-                    val from = MessageTranslate.languageOf(source, target)
-                    if (from == target) source else translate(source, from, target, known)
+    fun ensureTagTranslations() {
+        if (tagJob?.isActive == true) return
+        val p0 = _project.value
+        val todo = ProjectLogic.checkedLanguages(p0).associateWith { l ->
+            valuesToTranslate(p0, l) - p0.tagTranslations[l].orEmpty().keys
+        }.filterValues { it.isNotEmpty() }
+        if (todo.isEmpty()) return
+        tagJob = viewModelScope.launch {
+            for ((lang, keys) in todo) {
+                val values = try {
+                    translateValues(p0, lang, knownNames(p0), keys)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    continue
                 }
-                onDone(out, null)
-            } catch (e: TranslationCheckFailed) {
-                onDone(null, e.message)
-            } catch (e: Exception) {
-                onDone(null, null)
+                update { p ->
+                    // Values changed meanwhile are translated again next time.
+                    val still = values.filterKeys { k -> p.tagValues[k] == p0.tagValues[k] }
+                    p.copy(tagTranslations = p.tagTranslations + (lang to (p.tagTranslations[lang].orEmpty() + still)))
+                }
             }
+        }
+    }
+
+    private suspend fun translate(text: String, from: Lang, to: Lang, known: Set<String>): String =
+        if (from == to) text
+        else MessageTranslator.translate(text, from, to, known, other = { t, a, b -> OnDeviceTranslator.translate(t, a, b) }) { OnDeviceTranslator.translate(it, from, to) }
+
+    // ---------- Guests' languages ----------
+
+    /** Moves guests to [lang]: they get its message, and their name in its letters. "Undo" moves them back. */
+    fun setGuestLanguage(ids: Set<String>, lang: Lang) {
+        val before = _project.value.guests.filter { it.id in ids && it.language != lang }.associate { it.id to it.language }
+        if (before.isEmpty()) return
+        update { p -> p.copy(guests = p.guests.map { if (it.id in before) it.copy(language = lang) else it }) }
+        spellGuestNames(lang)
+        message(
+            t("Moved ${before.size} to ${lang.english}", "${before.size} को ${lang.native} में डाला", "${before.size} ને ${lang.native} માં મૂક્યા"),
+            t("Undo", "वापस लें", "પાછું લો"),
+        ) {
+            update { p -> p.copy(guests = p.guests.map { g -> before[g.id]?.let { g.copy(language = it) } ?: g }) }
+        }
+    }
+
+    /**
+     * The host's own spelling of a guest's name in [lang], used on their card and in their
+     * message; null goes back to Amantran's spelling. In English, a name written in English
+     * letters is the guest's name itself.
+     */
+    fun setGuestName(id: String, lang: Lang, name: String?) = updateGuest(id) { g ->
+        val clean = name?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
+        if (lang == Lang.EN && MessageTranslate.languageOf(g.name, Lang.EN) == Lang.EN && clean != null && MessageTranslate.languageOf(clean, Lang.EN) == Lang.EN) {
+            g.copy(name = clean, nativeNames = g.nativeNames - Lang.EN)
+        } else {
+            g.copy(nativeNames = if (clean == null) g.nativeNames - lang else g.nativeNames + (lang to clean))
         }
     }
 
@@ -666,19 +754,21 @@ class AppController(private val app: Application) {
 
     // ---------- Sending, with confirmation and the Next-guest bubble ----------
 
-
-    /** The guest whose WhatsApp chat is open; they only count as sent once the host confirms. */
-    private var awaiting: String? = null
-
     /** A guest to ask "Did it send?" about, shown when the host comes back to Amantran. */
     private val _confirm = MutableStateFlow<String?>(null)
     val confirm: StateFlow<String?> = _confirm.asStateFlow()
 
-    private fun sendable(p: Project, g: Guest) = ProjectLogic.guestIssues(g, p.guests).none { it in ProjectLogic.BLOCKING }
+    /** The guest whose WhatsApp chat is open; saved straight away, in case Amantran is closed. */
+    private fun setAwaiting(id: String?) {
+        if (_project.value.awaitingConfirm == id) return
+        update { it.copy(awaitingConfirm = id) }
+        saveNow()
+    }
+
+    private val awaiting: String? get() = _project.value.awaitingConfirm
 
     /** The next guest still to send to, in list order. */
-    fun nextToSend(p: Project = _project.value, skip: String? = null): Guest? =
-        p.guests.firstOrNull { it.id != skip && it.sendStatus == SendStatus.PENDING && sendable(p, it) }
+    fun nextToSend(p: Project = _project.value, skip: String? = null): Guest? = SendQueue.nextToSend(p, skip)
 
     /** The guest shown on the floating panel, for Previous and Next. */
     private var panelGuest: String? = null
@@ -689,26 +779,7 @@ class AppController(private val app: Application) {
     /** When WhatsApp was last asked to open a chat, so the next one waits until it's settled. */
     private var lastLaunchAt = 0L
 
-    /** Guests the panel can move between, in list order. */
-    private fun route(p: Project = _project.value) = p.guests.filter { sendable(p, it) }
-
-    private fun neighbour(id: String?, step: Int): Guest? {
-        val list = route()
-        val i = list.indexOfFirst { it.id == id }
-        return if (i < 0) null else list.getOrNull(i + step)
-    }
-
-    /** The first guest still waiting after [after] in list order, else the first one waiting. */
-    private fun nextWaiting(after: String?): Guest? {
-        val list = route().filter { it.sendStatus == SendStatus.PENDING || it.id == after }
-        val i = list.indexOfFirst { it.id == after }
-        return list.drop(i + 1).firstOrNull { it.id != after } ?: list.firstOrNull { it.id != after }
-    }
-
-    private fun progress(): Pair<Int, Int> {
-        val p = _project.value
-        return p.guests.count { it.sendStatus == SendStatus.SENT } to p.guests.size
-    }
+    private fun neighbour(id: String?, step: Int): Guest? = SendQueue.neighbour(_project.value, id, step)
 
     /**
      * Draws the guest's card and opens their WhatsApp chat with it. [launcher] is the screen when
@@ -724,57 +795,69 @@ class AppController(private val app: Application) {
         // The host moved on to another guest while this card was being drawn.
         if (panelGuest != guest.id) return false
         val p = _project.value
-        val result = WhatsApp.share(launcher, file, ProjectLogic.messageFor(p, guest), if (direct) guest.e164 else null, p.whatsappPackage)
+        val g = p.guests.firstOrNull { it.id == guest.id } ?: guest
+        val result = WhatsApp.share(launcher, file, ProjectLogic.messageFor(p, g), if (direct) g.e164 else null, p.whatsappPackage)
         lastLaunchAt = System.currentTimeMillis()
         if (result is WhatsApp.Result.Failed) {
             message(result.message)
             // The chat couldn't open: the guest is listed under Failed until it's sent another way.
-            if (guest.sendStatus != SendStatus.SENT) setSendStatus(guest.id, SendStatus.FAILED)
+            if (g.sendStatus != SendStatus.SENT) setSendStatus(g.id, SendStatus.FAILED)
             if (NextGuestBubble.isShowing) {
-                NextGuestBubble.show(app, NextGuestBubble.State.Error(result.message, neighbour(guest.id, -1) != null, neighbour(guest.id, 1) != null), bubbleActions)
+                NextGuestBubble.show(app, NextGuestBubble.State.Error(result.message, neighbour(g.id, -1) != null, neighbour(g.id, 1) != null), bubbleActions)
             }
             return false
         }
-        awaiting = guest.id
-        if (NextGuestBubble.canShow(app)) {
-            val (sent, total) = progress()
-            val g = _project.value.guests.firstOrNull { it.id == guest.id } ?: guest
-            NextGuestBubble.show(
-                app,
-                NextGuestBubble.State.Waiting(g.name, sent, total, neighbour(g.id, -1) != null, neighbour(g.id, 1) != null, g.sendStatus == SendStatus.SENT),
-                bubbleActions,
-            )
-        }
+        setAwaiting(g.id)
+        if (NextGuestBubble.canShow(app)) showWaiting(g.id)
         return true
+    }
+
+    private fun showWaiting(id: String) {
+        val p = _project.value
+        val g = p.guests.firstOrNull { it.id == id } ?: return
+        NextGuestBubble.show(
+            app,
+            NextGuestBubble.State.Waiting(
+                g.name, SendQueue.remaining(p), SendQueue.total(p),
+                neighbour(g.id, -1) != null, neighbour(g.id, 1) != null, g.sendStatus == SendStatus.SENT,
+            ),
+            bubbleActions,
+        )
     }
 
     /** Records the host's answer for the guest whose chat was opened. */
     fun confirmSent(id: String, sent: Boolean) {
         if (sent) setSendStatus(id, SendStatus.SENT)
-        if (awaiting == id) awaiting = null
+        if (awaiting == id) setAwaiting(null)
         if (_confirm.value == id) _confirm.value = null
     }
 
     /** Called when Amantran comes back to the front, e.g. after WhatsApp. */
     fun onResumed() {
         NextGuestBubble.hide(app)
-        awaiting?.let { id ->
-            awaiting = null
-            if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) _confirm.value = id
-        }
+        askAboutAwaiting()
+    }
+
+    /** Asks "Did it send?" about the guest whose chat was opened, until the host answers. */
+    private fun askAboutAwaiting() {
+        val id = awaiting ?: return
+        if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) _confirm.value = id else setAwaiting(null)
     }
 
     private fun sendNextFromBubble(after: String?) {
-        val next = nextWaiting(after)
+        val p = _project.value
+        val next = SendQueue.nextWaiting(p, after)
         if (next == null) {
-            val (sent, total) = progress()
-            val left = route()
-            // "All done" only when every guest really has their card.
-            val state = if (left.all { it.sendStatus == SendStatus.SENT }) NextGuestBubble.State.Done(sent, total)
+            panelGuest = after
+            // "All sent" only when every guest really has their card; skipped ones can still be
+            // reached with Previous and Next.
+            val state = if (SendQueue.allSent(p)) NextGuestBubble.State.Done(SendQueue.total(p))
             else NextGuestBubble.State.Remaining(
-                sent, total,
-                skipped = left.count { it.sendStatus == SendStatus.SKIPPED },
-                failed = left.count { it.sendStatus == SendStatus.FAILED || it.sendStatus == SendStatus.NOT_ON_WHATSAPP },
+                SendQueue.remaining(p), SendQueue.total(p),
+                skipped = SendQueue.route(p).count { it.sendStatus == SendStatus.SKIPPED },
+                failed = SendQueue.route(p).count { it.sendStatus == SendStatus.FAILED || it.sendStatus == SendStatus.NOT_ON_WHATSAPP },
+                hasPrevious = neighbour(after, -1) != null,
+                hasNext = neighbour(after, 1) != null,
             )
             NextGuestBubble.show(app, state, bubbleActions)
             return
@@ -788,7 +871,7 @@ class AppController(private val app: Application) {
      */
     private fun openFromBubble(guest: Guest) {
         panelGuest = guest.id
-        awaiting = null
+        setAwaiting(null)
         NextGuestBubble.show(
             app,
             NextGuestBubble.State.Preparing(guest.name, neighbour(guest.id, -1) != null, neighbour(guest.id, 1) != null),
@@ -812,12 +895,12 @@ class AppController(private val app: Application) {
             val id = awaiting ?: panelGuest
             if (id != null) {
                 if (_project.value.guests.any { it.id == id && it.sendStatus != SendStatus.SENT }) setSendStatus(id, SendStatus.SKIPPED)
-                awaiting = null
+                setAwaiting(null)
             }
             sendNextFromBubble(id)
         }
 
-        // Previous and Next only move between guests; they don't change anyone's status.
+        // Previous and Next only move between guests not sent yet; they don't change anyone's status.
         override fun previous() {
             neighbour(panelGuest, -1)?.let { openFromBubble(it) }
         }
@@ -835,8 +918,26 @@ class AppController(private val app: Application) {
         }
     }
 
-    fun setSendStatus(id: String, status: SendStatus) = updateGuest(id) {
-        it.copy(sendStatus = status, sentAt = if (status == SendStatus.SENT) System.currentTimeMillis() else null)
+    /** Sets a guest's status and saves straight away, so it survives Amantran being closed. */
+    fun setSendStatus(id: String, status: SendStatus) {
+        updateGuest(id) { it.copy(sendStatus = status, sentAt = if (status == SendStatus.SENT) System.currentTimeMillis() else null) }
+        saveNow()
+    }
+
+    /** Marks these guests as not sent, so they can be sent again. */
+    fun resend(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        update { p -> p.copy(guests = p.guests.map { if (it.id in ids) it.copy(sendStatus = SendStatus.PENDING, sentAt = null) else it }) }
+        saveNow()
+        message(t("${ids.size} marked as not sent", "${ids.size} को न भेजा हुआ माना", "${ids.size} ને ન મોકલેલા ગણ્યા"))
+    }
+
+    /** Marks every guest as not sent. */
+    fun resetAll() {
+        update { p -> p.copy(guests = p.guests.map { it.copy(sendStatus = SendStatus.PENDING, sentAt = null) }, awaitingConfirm = null) }
+        _confirm.value = null
+        saveNow()
+        message(t("Everyone is marked as not sent", "सबको न भेजा हुआ माना", "બધાને ન મોકલેલા ગણ્યા"))
     }
 
     // ---------- Edits for one guest (never change the template) ----------
@@ -850,8 +951,9 @@ class AppController(private val app: Application) {
     // ---------- Message tags ----------
 
     /** The host typed a tag's value: it's the new original, so its old translations are dropped. */
-    fun setTagValue(key: String, value: String) = update { p ->
-        p.copy(tagValues = p.tagValues + (key to value), tagTranslations = p.tagTranslations.mapValues { (_, m) -> m - key })
+    fun setTagValue(key: String, value: String) {
+        update { p -> p.copy(tagValues = p.tagValues + (key to value), tagTranslations = p.tagTranslations.mapValues { (_, m) -> m - key }) }
+        ensureTagTranslations()
     }
 
     fun sendTestCard(number: String, onReady: (File, String?) -> Unit) {
@@ -871,3 +973,6 @@ private const val TAP_SETTLE_MS = 450L
 
 /** The least time between two chats being opened in WhatsApp. */
 private const val LAUNCH_GAP_MS = 1500L
+
+/** How long after the host stops typing out-of-date translations are made again. */
+private const val REFRESH_AFTER_MS = 1200L

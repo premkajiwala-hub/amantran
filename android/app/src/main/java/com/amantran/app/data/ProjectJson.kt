@@ -1,6 +1,7 @@
 package com.amantran.app.data
 
 import com.amantran.app.logic.MessageTranslate
+import com.amantran.app.logic.Messages
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.Templates
 import com.amantran.app.model.CardInfo
@@ -8,6 +9,8 @@ import com.amantran.app.model.EventFunction
 import com.amantran.app.model.Guest
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
+import com.amantran.app.model.LangMessage
+import com.amantran.app.model.MessageOrigin
 import com.amantran.app.model.MessageSettings
 import com.amantran.app.model.NameFlag
 import com.amantran.app.model.NumberStatus
@@ -23,7 +26,7 @@ import org.json.JSONObject
 
 /** Saves the project as JSON on the phone. Unknown or missing fields fall back to defaults. */
 object ProjectJson {
-    private const val VERSION = 3
+    private const val VERSION = 4
 
     private inline fun <reified E : Enum<E>> enumOf(value: String?, fallback: E): E =
         enumValues<E>().firstOrNull { it.name == value } ?: fallback
@@ -49,17 +52,22 @@ object ProjectJson {
         put("guests", JSONArray().apply { p.guests.forEach { put(guestJson(it)) } })
         put("message", JSONObject().apply {
             put("language", p.message.language.code)
-            put("body", p.message.body)
-            put("edited", p.message.edited)
-            put("original", p.message.original ?: JSONObject.NULL)
-            put("originalLanguage", p.message.originalLanguage.code)
-            put("translations", JSONObject().apply { p.message.translations.forEach { (l, t) -> put(l.code, t) } })
-            put("generated", JSONObject().apply { p.message.generated.forEach { (l, t) -> put(l.code, t) } })
+            put("texts", JSONObject().apply {
+                p.message.texts.forEach { (l, m) ->
+                    put(l.code, JSONObject().apply {
+                        put("body", m.body)
+                        put("origin", m.origin.name)
+                        put("from", m.from?.code ?: JSONObject.NULL)
+                        put("fromText", m.fromText ?: JSONObject.NULL)
+                    })
+                }
+            })
         })
         put("tagTranslations", JSONObject().apply {
             p.tagTranslations.forEach { (l, m) -> put(l.code, JSONObject(m as Map<*, *>)) }
         })
         put("whatsappPackage", p.whatsappPackage)
+        put("awaitingConfirm", p.awaitingConfirm ?: JSONObject.NULL)
     }.toString()
 
     private fun slotJson(s: TextSlot) = JSONObject().apply {
@@ -88,6 +96,7 @@ object ProjectJson {
         put("phone", g.phone)
         put("e164", g.e164 ?: JSONObject.NULL)
         put("numberStatus", g.numberStatus.name)
+        put("language", g.language.code)
         put("onWhatsApp", g.onWhatsApp ?: JSONObject.NULL)
         put("flags", JSONArray(g.flags.map { it.name }))
         put("reviewed", g.reviewed)
@@ -109,26 +118,9 @@ object ProjectJson {
         val card = o.optJSONObject("card")?.let {
             CardInfo(it.optInt("width"), it.optInt("height"), it.str("fileName"), it.optLong("revision"))
         }?.takeIf { it.width > 0 && it.height > 0 }
-        val message = o.optJSONObject("message")?.let {
-            val lang = Lang.of(it.strOrNull("language"))
-            val body = it.strOrNull("body") ?: Templates.DEFAULTS.getValue(lang)
-            val edited = it.optBoolean("edited")
-            // Older lists didn't keep the original: the message as it is now becomes the original.
-            val original = it.strOrNull("original") ?: if (edited) body else null
-            MessageSettings(
-                language = lang,
-                body = body,
-                edited = edited,
-                original = original,
-                originalLanguage = it.strOrNull("originalLanguage")?.let(Lang::of) ?: original?.let { o -> MessageTranslate.languageOf(o, lang) } ?: lang,
-                translations = it.optJSONObject("translations")?.let { t ->
-                    Lang.entries.mapNotNull { l -> t.strOrNull(l.code)?.let { l to it } }.toMap()
-                } ?: emptyMap(),
-                generated = it.optJSONObject("generated")?.let { t ->
-                    Lang.entries.mapNotNull { l -> t.strOrNull(l.code)?.let { l to it } }.toMap()
-                } ?: emptyMap(),
-            )
-        } ?: defaults.message
+        val message = o.optJSONObject("message")?.let(::messageFrom) ?: defaults.message
+        // Lists saved before guests had languages: everyone gets the language the message was in.
+        val oldLanguage = o.optJSONObject("message")?.takeIf { !it.has("texts") }?.let { Lang.of(it.strOrNull("language")) }
         val tagTranslations = o.optJSONObject("tagTranslations")?.let { t ->
             Lang.entries.mapNotNull { l -> t.optJSONObject(l.code)?.let { m -> l to m.keys().asSequence().associateWith { m.optString(it) } } }.toMap()
         } ?: emptyMap()
@@ -136,7 +128,7 @@ object ProjectJson {
         // "Persons invited" boxes followed guest groups, which are gone; they're dropped.
         val slots = o.optJSONArray("slots")?.objects()?.filter { it.strOrNull("kind") != "PERSONS" }?.map(::slotFrom) ?: emptyList()
         val functions = o.optJSONArray("functions")?.objects()?.map(::functionFrom) ?: emptyList()
-        val guests = o.optJSONArray("guests")?.objects()?.map { guestFrom(it, slots) } ?: emptyList()
+        val guests = o.optJSONArray("guests")?.objects()?.map { guestFrom(it, slots, oldLanguage) } ?: emptyList()
         val tagValues = o.optJSONObject("tagValues")?.let { t -> t.keys().asSequence().associateWith { t.optString(it) } }?.toMutableMap()
             ?: mutableMapOf()
         if (version < 3) {
@@ -163,7 +155,48 @@ object ProjectJson {
             tagTranslations = tagTranslations,
             message = message,
             whatsappPackage = o.strOrNull("whatsappPackage") ?: Project.WHATSAPP,
+            awaitingConfirm = o.strOrNull("awaitingConfirm")?.takeIf { id -> guests.any { it.id == id } },
         )
+    }
+
+    private fun langMap(o: JSONObject?): Map<Lang, String> =
+        o?.let { t -> Lang.entries.mapNotNull { l -> t.strOrNull(l.code)?.let { l to it } }.toMap() } ?: emptyMap()
+
+    private fun messageFrom(o: JSONObject): MessageSettings {
+        val showing = Lang.of(o.strOrNull("language"))
+        o.optJSONObject("texts")?.let { t ->
+            val texts = Lang.entries.associateWith { l ->
+                t.optJSONObject(l.code)?.let { m ->
+                    LangMessage(
+                        body = m.str("body"),
+                        origin = enumOf(m.strOrNull("origin"), MessageOrigin.EDITED),
+                        from = m.strOrNull("from")?.let(Lang::of),
+                        fromText = m.strOrNull("fromText"),
+                    )
+                } ?: Messages.readyMade(l)
+            }
+            return MessageSettings(showing, texts)
+        }
+        // Saved before each language kept its own message: one message, maybe with an original
+        // in another language and translations made from it.
+        val body = o.strOrNull("body") ?: Templates.DEFAULTS.getValue(showing)
+        val edited = o.optBoolean("edited")
+        val texts = Lang.entries.associateWith { Messages.readyMade(it) }.toMutableMap()
+        if (!edited) {
+            texts[showing] = LangMessage(body, if (body == Templates.DEFAULTS[showing] || body == Templates.SIMPLE[showing]) MessageOrigin.READY_MADE else MessageOrigin.EDITED)
+            return MessageSettings(showing, texts)
+        }
+        val original = o.strOrNull("original") ?: body
+        val originalLanguage = o.strOrNull("originalLanguage")?.let(Lang::of) ?: MessageTranslate.languageOf(original, showing)
+        texts[originalLanguage] = LangMessage(original, MessageOrigin.EDITED)
+        val generated = langMap(o.optJSONObject("generated"))
+        langMap(o.optJSONObject("translations")).forEach { (l, text) ->
+            if (l == originalLanguage) return@forEach
+            // A translation the host changed is their own; one as the translator gave it stays a translation.
+            texts[l] = if (generated[l] == text) LangMessage(text, MessageOrigin.AUTO, originalLanguage, original) else LangMessage(text, MessageOrigin.EDITED)
+        }
+        if (showing != originalLanguage && texts[showing]?.body != body) texts[showing] = LangMessage(body, MessageOrigin.EDITED)
+        return MessageSettings(showing, texts)
     }
 
     private fun slotFrom(o: JSONObject): TextSlot {
@@ -200,7 +233,7 @@ object ProjectJson {
     private fun JSONObject.stringMap(key: String): Map<String, String> =
         optJSONObject(key)?.let { e -> e.keys().asSequence().associateWith { e.optString(it) } } ?: emptyMap()
 
-    private fun guestFrom(o: JSONObject, slots: List<TextSlot>): Guest {
+    private fun guestFrom(o: JSONObject, slots: List<TextSlot>, oldLanguage: Lang?): Guest {
         // Before 0.4, values for extra boxes were kept for every guest; only real changes are edits.
         val oldExtras = o.stringMap("extras").filter { (id, v) -> slots.firstOrNull { it.id == id }?.defaultValue != v }
         return Guest(
@@ -209,15 +242,14 @@ object ProjectJson {
             contactName = o.str("contactName"),
             name = o.str("name"),
             latinName = o.strOrNull("latinName"),
-            nativeNames = o.optJSONObject("nativeNames")?.let { n ->
-                Lang.entries.filter { it != Lang.EN }.mapNotNull { l -> n.strOrNull(l.code)?.let { l to it } }.toMap()
-            } ?: emptyMap(),
+            nativeNames = langMap(o.optJSONObject("nativeNames")),
             spelledNames = o.optJSONObject("spelledNames")?.let { n ->
                 Lang.entries.filter { it != Lang.EN }.mapNotNull { l -> n.strOrNull(l.code)?.let { l to it } }.toMap()
             } ?: emptyMap(),
             phone = o.str("phone"),
             e164 = o.strOrNull("e164"),
             numberStatus = enumOf(o.strOrNull("numberStatus"), NumberStatus.INVALID),
+            language = o.strOrNull("language")?.let(Lang::of) ?: oldLanguage ?: Lang.EN,
             onWhatsApp = if (!o.has("onWhatsApp") || o.isNull("onWhatsApp")) null else o.optBoolean("onWhatsApp"),
             flags = o.optJSONArray("flags")?.strings()?.mapNotNull { n -> NameFlag.entries.firstOrNull { it.name == n } } ?: emptyList(),
             reviewed = o.optBoolean("reviewed"),

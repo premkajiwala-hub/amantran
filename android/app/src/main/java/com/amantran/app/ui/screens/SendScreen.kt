@@ -5,7 +5,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.amantran.app.ui.theme.Palette
 import androidx.compose.material3.CircularProgressIndicator
 import com.amantran.app.model.Lang
-import com.amantran.app.model.MessageSettings
 
 import android.content.Intent
 import android.net.Uri
@@ -82,8 +81,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.amantran.app.logic.MessageTranslate
-import com.amantran.app.logic.MessageVersions
+import com.amantran.app.logic.SendQueue
+import com.amantran.app.ui.components.ConfirmDialog
+import androidx.compose.material3.Checkbox
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.model.Guest
 import com.amantran.app.model.Project
@@ -117,6 +117,10 @@ fun SendScreen(vm: AppController, project: Project) {
 
     val sendable = guests.filter { blockingIssue(it, guests) == null }
     val sent = guests.count { it.sendStatus == SendStatus.SENT }
+    val total = SendQueue.total(project)
+    val remaining = SendQueue.remaining(project)
+    var resending by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
     val chosen = guests.firstOrNull { it.id == chosenId && it.sendStatus != SendStatus.SENT }
     var filter by rememberSaveable { mutableStateOf<StatusFilter?>(null) }
     val current = chosen ?: vm.nextToSend(project)
@@ -131,8 +135,12 @@ fun SendScreen(vm: AppController, project: Project) {
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(t("$sent of ${guests.size} sent", "${guests.size} में से $sent भेजे", "${guests.size} માંથી $sent મોકલ્યા"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                LinearProgressIndicator(progress = { if (guests.isEmpty()) 0f else sent.toFloat() / guests.size }, modifier = Modifier.fillMaxWidth())
+                val sentOfTotal = total - remaining
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("$sentOfTotal of $total sent", "$total में से $sentOfTotal भेजे", "$total માંથી $sentOfTotal મોકલ્યા"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(t("$remaining remaining", "$remaining बाकी", "$remaining બાકી"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                LinearProgressIndicator(progress = { if (total == 0) 0f else sentOfTotal.toFloat() / total }, modifier = Modifier.fillMaxWidth())
             }
         }
         if (installed.isEmpty()) {
@@ -166,18 +174,7 @@ fun SendScreen(vm: AppController, project: Project) {
 
         item {
             if (current == null) {
-                val skipped = guests.count { it.sendStatus == SendStatus.SKIPPED || it.sendStatus == SendStatus.NOT_ON_WHATSAPP }
-                val blocked = guests.size - sendable.size
-                Banner(
-                    when {
-                        guests.isEmpty() -> t("No guests yet.", "अभी कोई मेहमान नहीं।", "હજી કોઈ મહેમાન નથી.")
-                        sent == guests.size -> t("All cards sent. Wonderful!", "सारे कार्ड भेज दिए। बहुत बढ़िया!", "બધાં કાર્ડ મોકલાઈ ગયાં. ખૂબ સરસ!")
-                        else -> t("Everyone you can send to is done.", "जिन्हें भेज सकते थे, सबको भेज दिया।", "જેમને મોકલી શકાય તે બધાને મોકલાઈ ગયું.") +
-                            (if (skipped > 0) t(" $skipped skipped — tap one below to send it now.", " $skipped छोड़े — अभी भेजने के लिए नीचे किसी पर टैप करें।", " $skipped છોડ્યા — હમણાં મોકલવા નીચે કોઈ પર ટૅપ કરો.") else "") +
-                            (if (blocked > 0) t(" $blocked need a fix on the Names step.", " $blocked को नाम चरण में ठीक करना है।", " $blocked ને નામ પગલામાં સુધારવાના છે.") else "")
-                    },
-                    tone = if (sent == guests.size && guests.isNotEmpty()) Tone.GOOD else Tone.INFO,
-                )
+                SentSummary(project, onResend = { resending = true }, onReset = { resetting = true }, onFix = { vm.goTo(Step.NAMES) })
             } else {
                 Section(title = t("Next: ${current.name}", "अगला: ${current.name}", "આગળ: ${current.name}"), subtitle = current.phone) {
                     Button(
@@ -241,6 +238,116 @@ fun SendScreen(vm: AppController, project: Project) {
         project.guests.firstOrNull { it.id == id }?.let { g -> GuestEditDialog(vm, project, g, onDismiss = { editingId = null }) }
             ?: run { editingId = null }
     }
+    if (resending) ResendDialog(guests.filter { it.sendStatus == SendStatus.SENT }, onResend = { vm.resend(it) }, onDismiss = { resending = false })
+    if (resetting) {
+        ConfirmDialog(
+            title = t("Mark everyone as not sent?", "सबको न भेजा हुआ मानें?", "બધાને ન મોકલેલા ગણવા?"),
+            text = t(
+                "All $sent guests who already got their card will be sent it again if you send to them, so they'd get it twice. Use Resend instead to pick just the ones who need it.",
+                "जिन $sent मेहमानों को कार्ड मिल चुका है, उन्हें फिर भेजने पर दो बार मिलेगा। सिर्फ़ ज़रूरी मेहमान चुनने के लिए \"फिर भेजें\" इस्तेमाल करें।",
+                "જે $sent મહેમાનોને કાર્ડ મળી ગયું છે, તેમને ફરી મોકલતાં બે વાર મળશે. ફક્ત જરૂરી મહેમાન પસંદ કરવા \"ફરી મોકલો\" વાપરો.",
+            ),
+            confirmLabel = t("Reset all", "सब रीसेट करें", "બધું રીસેટ કરો"),
+            onConfirm = vm::resetAll,
+            onDismiss = { resetting = false },
+        )
+    }
+}
+
+/** Shown when nobody is left to send to: how many got their card, who didn't, and what next. */
+@Composable
+private fun SentSummary(project: Project, onResend: () -> Unit, onReset: () -> Unit, onFix: () -> Unit) {
+    val guests = project.guests
+    if (guests.isEmpty()) {
+        Banner(t("No guests yet.", "अभी कोई मेहमान नहीं।", "હજી કોઈ મહેમાન નથી."))
+        return
+    }
+    val sent = guests.count { it.sendStatus == SendStatus.SENT }
+    val notSent = guests.filter { it.sendStatus != SendStatus.SENT }
+    val blocked = notSent.count { blockingIssue(it, guests) != null }
+    Section(
+        title = if (SendQueue.allSent(project) && notSent.isEmpty()) t("All cards sent. Wonderful!", "सारे कार्ड भेज दिए। बहुत बढ़िया!", "બધાં કાર્ડ મોકલાઈ ગયાં. ખૂબ સરસ!")
+        else t("Everyone you can send to is done", "जिन्हें भेज सकते थे, सबको भेज दिया", "જેમને મોકલી શકાય તે બધાને મોકલાઈ ગયું"),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SummaryTile(sent.toString(), t("Sent", "भेजे गए", "મોકલેલા"), Palette.GreenTint, Palette.Green, Modifier.weight(1f))
+            SummaryTile(notSent.size.toString(), t("Not sent", "नहीं भेजे", "ન મોકલેલા"), Palette.Fill, Palette.Secondary, Modifier.weight(1f))
+        }
+        if (notSent.isNotEmpty()) {
+            Text(
+                t("Not sent: ", "नहीं भेजे: ", "ન મોકલેલા: ") + notSent.joinToString { it.name.ifBlank { it.phone } },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                t("Tap one in the list below to send it now.", "अभी भेजने के लिए नीचे की सूची में किसी पर टैप करें।", "હમણાં મોકલવા નીચેની યાદીમાં કોઈ પર ટૅપ કરો.") +
+                    if (blocked > 0) t(" $blocked need a fix first.", " $blocked को पहले ठीक करना है।", " $blocked ને પહેલા સુધારવાના છે.") else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (blocked > 0) TextButton(onClick = onFix) { Text(t("Fix on the Names step", "नाम चरण में ठीक करें", "નામ પગલામાં સુધારો")) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onResend, enabled = sent > 0, modifier = Modifier.weight(1f)) { Text(t("Resend…", "फिर भेजें…", "ફરી મોકલો…"), maxLines = 1) }
+            OutlinedButton(onClick = onReset, enabled = sent > 0, modifier = Modifier.weight(1f)) { Text(t("Reset all", "सब रीसेट करें", "બધું રીસેટ કરો"), maxLines = 1, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+@Composable
+private fun SummaryTile(value: String, label: String, tint: Color, fg: Color, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(tint).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = fg)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
+    }
+}
+
+/** Picks guests who already got their card, to mark them as not sent so they can be sent again. */
+@Composable
+private fun ResendDialog(sent: List<Guest>, onResend: (Set<String>) -> Unit, onDismiss: () -> Unit) {
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Send again to…", "इन्हें फिर भेजें…", "આમને ફરી મોકલો…")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    t("Tick who should get their card again. They're marked as not sent; the others stay sent.", "जिन्हें कार्ड फिर भेजना है उन पर टिक करें। उन्हें न भेजा हुआ माना जाएगा; बाकी भेजे हुए रहेंगे।", "જેમને કાર્ડ ફરી મોકલવું છે તેમના પર ટિક કરો. તેમને ન મોકલેલા ગણાશે; બાકી મોકલેલા રહેશે."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyColumn(Modifier.height(320.dp)) {
+                    items(sent, key = { it.id }) { g ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { picked = if (g.id in picked) picked - g.id else picked + g.id },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = g.id in picked, onCheckedChange = { picked = if (g.id in picked) picked - g.id else picked + g.id })
+                            Column(Modifier.weight(1f)) {
+                                Text(g.name.ifBlank { g.phone }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    g.phone + (g.sentAt?.let { " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onResend(picked); onDismiss() }, enabled = picked.isNotEmpty()) {
+                Text(t("Mark ${picked.size} as not sent", "${picked.size} को न भेजा मानें", "${picked.size} ને ન મોકલેલા ગણો"))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },
+    )
 }
 
 /** The groups in Message status. Failed includes guests marked "Not on WhatsApp". */
@@ -319,37 +426,6 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
     val extras = remember(guest.id) { mutableStateListOf<TextSlot>().apply { addAll(guest.extraSlots) } }
     var selectedSlot by remember(guest.id) { mutableStateOf(project.nameSlot?.id ?: project.slots.firstOrNull()?.id) }
     var message by remember(guest.id) { mutableStateOf(TextFieldValue(ProjectLogic.messageFor(project, guest))) }
-    // The text as the host last wrote it here and its translations, kept the same way as the main
-    // message: every language is made from what they wrote, never from a translation.
-    var versions by remember(guest.id) {
-        mutableStateOf(MessageVersions.own(message.text, MessageTranslate.languageOf(message.text, project.message.language)))
-    }
-    var askAbout by remember(guest.id) { mutableStateOf<Lang?>(null) }
-    var translating by remember(guest.id) { mutableStateOf(false) }
-    var translateFailed by remember(guest.id) { mutableStateOf(false) }
-    var unreliable by remember(guest.id) { mutableStateOf(false) }
-
-    fun show(v: MessageSettings) {
-        versions = v
-        message = TextFieldValue(v.body)
-    }
-
-    /** Shows this guest's message in [lang]: as written, as translated before, or translated now. */
-    fun goTo(lang: Lang) {
-        translateFailed = false
-        unreliable = false
-        val from = versions
-        MessageVersions.stored(from, lang)?.let { show(it); return }
-        translating = true
-        vm.translateGuestMessage(guest, from.original.orEmpty(), lang) { out, why ->
-            translating = false
-            when {
-                out == null -> { translateFailed = true; unreliable = why != null }
-                // Written in meanwhile: this translation is of the old text.
-                versions == from -> show(MessageVersions.withTranslation(from, lang, out))
-            }
-        }
-    }
 
     fun edited(): Guest = guest.copy(
         cardOverrides = project.slots.mapNotNull { s ->
@@ -388,16 +464,6 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
         )
         extras += slot
         selectedSlot = slot.id
-    }
-
-    askAbout?.let { lang ->
-        ChangedTranslationDialog(
-            shown = versions.language,
-            original = versions.originalLanguage,
-            onNew = { askAbout = null; versions = MessageVersions.asNewMessage(versions); goTo(lang) },
-            onCorrection = { askAbout = null; versions = MessageVersions.asCorrection(versions); goTo(lang) },
-            onDismiss = { askAbout = null },
-        )
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -487,36 +553,15 @@ private fun GuestEditDialog(vm: AppController, project: Project, guest: Guest, o
                         }) { Text(t("Reset card to the template", "कार्ड को मूल रूप पर लौटाएँ", "કાર્ડને મૂળ રૂપ પર પાછું લાવો")) }
                     }
                     Section(title = t("Their message", "उनका संदेश", "તેમનો સંદેશ")) {
-                        Text(t("Translate for this guest", "इस मेहमान के लिए अनुवाद करें", "આ મહેમાન માટે અનુવાદ કરો"), style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Lang.entries.forEach { lang ->
-                                FilterChip(
-                                    selected = versions.language == lang,
-                                    enabled = !translating,
-                                    onClick = {
-                                        if (lang != versions.language) when (MessageVersions.change(versions)) {
-                                            MessageVersions.Change.NEW_MESSAGE -> { versions = MessageVersions.asNewMessage(versions); goTo(lang) }
-                                            MessageVersions.Change.UNCLEAR -> askAbout = lang
-                                            else -> goTo(lang)
-                                        }
-                                    },
-                                    label = { Text(lang.native) },
-                                )
-                            }
-                            if (translating) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        }
                         Text(
-                            if (translateFailed && unreliable) t("This message couldn't be translated reliably, so it wasn't changed.", "यह संदेश भरोसे से अनुवाद नहीं हो पाया, इसलिए बदला नहीं गया।", "આ સંદેશનો ભરોસાપાત્ર અનુવાદ ન થઈ શક્યો, એટલે બદલ્યો નથી.")
-                            else if (translateFailed) t("Couldn't translate. Check the internet for the first download and try again.", "अनुवाद नहीं हो पाया। पहली डाउनलोड के लिए इंटरनेट जाँचें और फिर कोशिश करें।", "અનુવાદ ન થઈ શક્યો. પહેલી ડાઉનલોડ માટે ઇન્ટરનેટ તપાસો અને ફરી પ્રયત્ન કરો.")
-                            else t("Only this guest's message changes. Their name is spelled, not translated.", "सिर्फ़ इस मेहमान का संदेश बदलेगा। उनका नाम अनुवाद नहीं, वैसे ही लिखा जाएगा।", "ફક્ત આ મહેમાનનો સંદેશ બદલાશે. તેમનું નામ અનુવાદ નહીં, એમ જ લખાશે."),
+                            t("${guest.name} gets the ${guest.language.english} message. Change it here for them alone, or move them to another language on the Languages step.", "${guest.name} को ${guest.language.native} संदेश मिलेगा। सिर्फ़ उनके लिए यहाँ बदलें, या भाषा चरण में उन्हें दूसरी भाषा में डालें।", "${guest.name} ને ${guest.language.native} સંદેશ મળશે. ફક્ત તેમના માટે અહીં બદલો, અથવા ભાષા પગલામાં તેમને બીજી ભાષામાં મૂકો."),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (translateFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FormattedMessageField(value = message, onChange = { message = it; versions = MessageVersions.edit(versions, it.text) })
+                        FormattedMessageField(value = message, onChange = { message = it })
                         MessageBubble(message.text)
                         OutlinedButton(onClick = {
                             message = TextFieldValue(ProjectLogic.templateMessageFor(project, guest))
-                            versions = MessageVersions.own(message.text, MessageTranslate.languageOf(message.text, project.message.language))
                         }) {
                             Text(t("Reset message to the template", "संदेश को मूल रूप पर लौटाएँ", "સંદેશને મૂળ રૂપ પર પાછો લાવો"))
                         }
@@ -561,7 +606,7 @@ private fun SendRow(
                         else -> Pill(t("Waiting", "बाकी", "બાકી"), colors.surfaceContainerHigh, colors.onSurfaceVariant)
                     }
                     if (g.editedForThisGuest) Pill(t("Edited", "बदला", "બદલ્યું"), colors.secondaryContainer, colors.onSecondaryContainer)
-                    Text(g.phone, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+                    Text("${g.language.native} · ${g.phone}", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
                 }
             }
             Box {

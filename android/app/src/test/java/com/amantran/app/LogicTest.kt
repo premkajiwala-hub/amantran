@@ -18,6 +18,7 @@ import com.amantran.app.model.CardInfo
 import com.amantran.app.model.EventFunction
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
+import com.amantran.app.model.MessageOrigin
 import com.amantran.app.model.NameFlag
 import com.amantran.app.model.NumberStatus
 import com.amantran.app.model.SlotKind
@@ -203,7 +204,8 @@ class ProjectLogicTest {
         assertEquals("Shah family", vars["host"])
         // A tag used twice is filled both times; a tag without a value is listed as missing.
         assertEquals("Raj Shah and Raj Shah", Templates.render("{name} and {name}", vars))
-        assertEquals(listOf("dress_code"), ProjectLogic.tagsMissingValues(project, "Dear {name}, {date}, {dress_code}"))
+        val withDress = ProjectLogic.editMessage(project, Lang.EN, "Dear {name}, {date}, {dress_code}")
+        assertEquals(listOf("dress_code"), ProjectLogic.tagsMissingValues(withDress, listOf(Lang.EN)))
     }
 
     @Test fun editsForOneGuestLeaveTheTemplateAlone() {
@@ -234,11 +236,11 @@ class ProjectLogicTest {
     }
 
     @Test fun findsTagsWithoutValues() {
-        val p = ProjectLogic.newProject()
-        val missing = ProjectLogic.tagsMissingValues(p, "Dear {name}, {couple} on {date}. {dress}")
+        val p = ProjectLogic.editMessage(ProjectLogic.newProject(), Lang.EN, "Dear {name}, {couple} on {date}. {dress}")
+        val missing = ProjectLogic.tagsMissingValues(p, listOf(Lang.EN))
         assertEquals(listOf("couple", "date", "dress"), missing)
         val filled = p.copy(tagValues = mapOf("couple" to "R & P", "date" to "21 Dec", "dress" to "Red"))
-        assertTrue(ProjectLogic.tagsMissingValues(filled, "Dear {name}, {couple} on {date}. {dress}").isEmpty())
+        assertTrue(ProjectLogic.tagsMissingValues(filled, listOf(Lang.EN)).isEmpty())
     }
 }
 
@@ -370,14 +372,14 @@ class WaFormatTest {
 class MessageLanguageTest {
     @Test fun namesFollowTheMessageLanguage() {
         val p = ProjectLogic.newProject()
-        val g = ProjectLogic.makeGuest("Bharat Bhai Kajiwala", "9876543210", true, GuestSource.MANUAL, p)
-        val gu = p.copy(message = p.message.copy(language = Lang.GU), guests = listOf(g))
+        val g = ProjectLogic.makeGuest("Bharat Bhai Kajiwala", "9876543210", true, GuestSource.MANUAL, p).copy(language = Lang.GU)
+        val gu = p.copy(guests = listOf(g))
         // Without a typed spelling, the name is spelled by sound in the message's letters.
         assertEquals("ભરતભાઈ કાજીવાલા", ProjectLogic.messageVars(gu, g)["name"])
         val written = g.copy(nativeNames = mapOf(Lang.GU to "ભરતભાઈ કાજીવાળા"))
         val gu2 = gu.copy(guests = listOf(written))
         assertEquals("ભરતભાઈ કાજીવાળા", ProjectLogic.messageVars(gu2, written)["name"])
-        assertEquals("Bharatbhai Kajiwala", ProjectLogic.messageVars(p.copy(guests = listOf(written)), written)["name"])
+        assertEquals("Bharatbhai Kajiwala", ProjectLogic.messageVars(p.copy(guests = listOf(written)), written, Lang.EN)["name"])
         assertEquals(Lang.GU, MessageTranslate.scriptOf("પ્રિય {name}"))
         assertEquals(Lang.HI, MessageTranslate.scriptOf("प्रिय"))
         val back = ProjectJson.fromJson(ProjectJson.toJson(gu2))
@@ -411,33 +413,22 @@ class MessageLanguageTest {
     }
 
     @Test
-    fun theOriginalMessageIsKeptExactly() {
+    fun eachLanguageKeepsItsOwnMessage() {
         val hindi = "प्रिय {name},\n\nहमारे बेटे के विवाह में आप सादर आमंत्रित हैं।"
-        var p = ProjectLogic.editMessage(ProjectLogic.newProject(), hindi)
-        // Pasting a Hindi message makes it the original, in Hindi.
-        assertEquals(Lang.HI, p.message.language)
-        assertEquals(Lang.HI, p.message.originalLanguage)
-        assertEquals(hindi, p.message.original)
-        // Translations are stored per language (here: as the app does after translating).
-        p = p.copy(message = p.message.copy(language = Lang.EN, body = "Dear {name}, ...", translations = mapOf(Lang.EN to "Dear {name}, ...")))
-        p = p.copy(message = p.message.copy(language = Lang.GU, body = "પ્રિય {name}, ...", translations = p.message.translations + (Lang.GU to "પ્રિય {name}, ...")))
-        // Back to Hindi: the original, character for character, with no translating.
-        val back = ProjectLogic.storedVersion(p, Lang.HI)!!
-        assertEquals(hindi, back.message.body)
-        assertEquals("Dear {name}, ...", ProjectLogic.storedVersion(p, Lang.EN)!!.message.body)
-        // Correcting the English translation changes only the English version.
-        val fixed = ProjectLogic.editMessage(ProjectLogic.storedVersion(p, Lang.EN)!!, "Dear {name}, welcome!")
-        assertEquals(hindi, fixed.message.original)
-        assertEquals("Dear {name}, welcome!", fixed.message.translations[Lang.EN])
-        assertEquals(hindi, ProjectLogic.storedVersion(fixed, Lang.HI)!!.message.body)
-        // Editing the Hindi original makes a new original; old translations no longer match it.
-        val edited = ProjectLogic.editMessage(back, hindi + " 🙏")
-        assertEquals(hindi + " 🙏", edited.message.original)
-        assertTrue(edited.message.translations.isEmpty())
-        assertNull(ProjectLogic.storedVersion(edited, Lang.EN))
-        // Everything survives saving.
-        val saved = ProjectJson.fromJson(ProjectJson.toJson(fixed))
-        assertEquals(fixed.message, saved.message)
+        val p = ProjectLogic.editMessage(ProjectLogic.newProject(), Lang.HI, hindi)
+        // Typing into Hindi changes Hindi only; the others keep the ready-made messages.
+        assertEquals(hindi, p.message.of(Lang.HI).body)
+        assertEquals(MessageOrigin.EDITED, p.message.of(Lang.HI).origin)
+        assertEquals(MessageOrigin.READY_MADE, p.message.of(Lang.EN).origin)
+        // Each guest gets the message in their own language.
+        val raj = ProjectLogic.makeGuest("Raj Shah", "9876543210", true, GuestSource.MANUAL, p)
+        val withGuests = p.copy(guests = listOf(raj.copy(language = Lang.HI), raj.copy(id = "2", language = Lang.EN)))
+        assertTrue(ProjectLogic.messageFor(withGuests, withGuests.guests[0]).startsWith("प्रिय राज शाह,"))
+        assertTrue(ProjectLogic.messageFor(withGuests, withGuests.guests[1]).startsWith("Dear Raj Shah,"))
+        // Everything survives saving, character for character.
+        val saved = ProjectJson.fromJson(ProjectJson.toJson(withGuests))
+        assertEquals(withGuests.message, saved.message)
+        assertEquals(listOf(Lang.HI, Lang.EN), saved.guests.map { it.language })
     }
 
     @Test
@@ -459,8 +450,7 @@ class MessageLanguageTest {
         val p = ProjectLogic.newProject().copy(tagValues = mapOf("date" to "2026-12-21"))
         val g = ProjectLogic.sampleGuest(p)
         assertEquals("21 December 2026", ProjectLogic.messageVars(p, g)["date"])
-        val gu = p.copy(message = p.message.copy(language = Lang.GU))
-        assertTrue(ProjectLogic.messageVars(gu, g)["date"]!!.contains("ડિસેમ્બર"))
+        assertTrue(ProjectLogic.messageVars(p, g.copy(language = Lang.GU))["date"]!!.contains("ડિસેમ્બર"))
     }
 }
 

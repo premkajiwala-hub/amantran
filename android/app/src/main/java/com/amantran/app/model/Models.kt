@@ -59,7 +59,9 @@ enum class Step(val title: String, val short: String) {
     CARD("Your card", "Card"),
     GUESTS("Guests", "Guests"),
     NAMES("Check names", "Names"),
+    LANGUAGES("Guest languages", "Languages"),
     MESSAGE("Message", "Message"),
+    REVIEW("Final check", "Review"),
     SEND("Send", "Send");
 
     val next: Step? get() = entries.getOrNull(ordinal + 1)
@@ -147,6 +149,8 @@ data class Guest(
     val phone: String,
     val e164: String?,
     val numberStatus: NumberStatus,
+    /** The language this guest gets: the message in it, and their name in its letters on the card. */
+    val language: Lang = Lang.EN,
     /** From WhatsApp's entries in the phone's contacts; null when unknown. */
     val onWhatsApp: Boolean?,
     val flags: List<NameFlag> = emptyList(),
@@ -168,26 +172,40 @@ data class Guest(
 /** Where a text box sits on one guest's card when moved for them alone; fractions, as in [TextSlot]. */
 data class SlotTweak(val x: Float, val y: Float, val width: Float, val size: Float)
 
+/** How a language's message came to be. */
+enum class MessageOrigin {
+    /** Amantran's ready-made message, unchanged. */
+    READY_MADE,
+    /** Translated by Amantran from another language's message. */
+    AUTO,
+    /** Written, pasted or changed by the host. Amantran never replaces it on its own. */
+    EDITED,
+}
+
+/** The message for one language. */
+data class LangMessage(
+    val body: String,
+    val origin: MessageOrigin = MessageOrigin.EDITED,
+    /** For [MessageOrigin.AUTO]: the language it was translated from... */
+    val from: Lang? = null,
+    /** ...and that language's message as it was then, to tell when it has changed since. */
+    val fromText: String? = null,
+)
+
 /**
- * The message sent with every card. The host's own message is kept exactly as written in
- * [original] (in [originalLanguage]); each other language has its own translation in
- * [translations], always made from the original, never from another translation. Switching
- * languages shows the stored version, so going back to the original language shows the host's
- * words character for character. Only the host's own edits change the original.
+ * The message sent with every card: one per language, each kept as written. Every guest gets
+ * the message in their own language.
  */
 data class MessageSettings(
-    /** The language shown and sent. */
+    /** The language whose message is showing on the Message step. */
     val language: Lang = Lang.EN,
-    /** The message shown and sent, in [language]. */
-    val body: String,
-    /** True once the host wrote or changed the message (it's not a ready-made one). */
-    val edited: Boolean = false,
-    val original: String? = null,
-    val originalLanguage: Lang = language,
-    val translations: Map<Lang, String> = emptyMap(),
-    /** The translations as the translator gave them, to tell a corrected one from a new message. */
-    val generated: Map<Lang, String> = emptyMap(),
-)
+    val texts: Map<Lang, LangMessage> = emptyMap(),
+) {
+    fun of(lang: Lang): LangMessage = texts[lang] ?: LangMessage("")
+
+    /** The message showing on the Message step. */
+    val body: String get() = of(language).body
+}
 
 data class Project(
     val step: Step = Step.CARD,
@@ -203,6 +221,11 @@ data class Project(
     val tagTranslations: Map<Lang, Map<String, String>> = emptyMap(),
     val message: MessageSettings,
     val whatsappPackage: String = WHATSAPP,
+    /**
+     * The guest whose WhatsApp chat was opened and who isn't confirmed as sent yet. Saved, so if
+     * Amantran is closed meanwhile it still asks "Did it send?" when it opens again.
+     */
+    val awaitingConfirm: String? = null,
 ) {
     val nameSlot: TextSlot? get() = slots.firstOrNull { it.kind == SlotKind.NAME }
     /** Slots other than the name: text that's the same for every guest. */

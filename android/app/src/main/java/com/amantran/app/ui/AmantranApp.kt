@@ -75,7 +75,11 @@ import com.amantran.app.ui.screens.HelpScreen
 import com.amantran.app.ui.screens.WelcomeScreen
 import com.amantran.app.ui.screens.WhatsAppGuideScreen
 import com.amantran.app.ui.theme.Palette
+import com.amantran.app.logic.Messages
 import com.amantran.app.logic.ProjectLogic
+import com.amantran.app.logic.SendQueue
+import com.amantran.app.ui.screens.LanguagesScreen
+import com.amantran.app.ui.screens.ReviewScreen
 import com.amantran.app.ui.screens.ConfirmSentDialog
 import com.amantran.app.model.Project
 import com.amantran.app.model.Step
@@ -155,15 +159,48 @@ fun blocker(project: Project, step: Step): String? = when (step) {
     }
     Step.GUESTS -> if (project.guests.isEmpty()) t("Add at least one guest", "कम से कम एक मेहमान जोड़ें", "ઓછામાં ઓછો એક મહેમાન ઉમેરો") else null
     Step.NAMES -> null
-    Step.MESSAGE -> when {
-        project.message.body.isBlank() -> t("Write a message", "संदेश लिखें", "સંદેશ લખો")
-        ProjectLogic.tagsMissingValues(project).isNotEmpty() -> {
-            val tags = ProjectLogic.tagsMissingValues(project).joinToString { "{$it}" }
-            t("Give a value to $tags", "$tags का मान भरें", "$tags ની કિંમત ભરો")
+    Step.LANGUAGES -> null
+    Step.MESSAGE -> {
+        val empty = ProjectLogic.languagesWithoutMessage(project)
+        val stale = ProjectLogic.languagesInUse(project).filter { Messages.isStale(project.message, it) }
+        when {
+            empty.isNotEmpty() -> {
+                val names = empty.joinToString { it.english }
+                val native = empty.joinToString { it.native }
+                t("Write the $names message: guests get it", "$native संदेश लिखें: मेहमानों को यही मिलेगा", "$native સંદેશ લખો: મહેમાનોને એ જ મળશે")
+            }
+            ProjectLogic.tagsMissingValues(project).isNotEmpty() -> {
+                val tags = ProjectLogic.tagsMissingValues(project).joinToString { "{$it}" }
+                t("Give a value to $tags", "$tags का मान भरें", "$tags ની કિંમત ભરો")
+            }
+            stale.isNotEmpty() -> {
+                val names = stale.joinToString { it.english }
+                val native = stale.joinToString { it.native }
+                t("The $names translation is out of date", "$native अनुवाद पुराना है", "$native અનુવાદ જૂનો છે")
+            }
+            else -> null
         }
-        else -> null
     }
+    Step.REVIEW -> if (SendQueue.route(project).isEmpty()) {
+        t("No guest can be sent to yet", "अभी किसी मेहमान को नहीं भेजा जा सकता", "હજી કોઈ મહેમાનને મોકલી શકાતું નથી")
+    } else null
     Step.SEND -> null
+}
+
+/** A note under the Continue button that doesn't stop the host, or null. */
+fun warning(project: Project, step: Step): String? = when (step) {
+    Step.NAMES, Step.REVIEW -> {
+        val n = project.guests.count { g -> ProjectLogic.guestIssues(g, project.guests).any { it in ProjectLogic.BLOCKING } }
+        if (n > 0) t(
+            "$n guest(s) can't be sent until fixed",
+            "$n मेहमान ठीक किए बिना नहीं भेजे जा सकते",
+            "$n મહેમાન સુધાર્યા વિના મોકલી શકાશે નહીં",
+        ) else null
+    }
+    Step.MESSAGE -> ProjectLogic.tagIssues(project).filter { it.lang in ProjectLogic.languagesInUse(project) }.map { it.lang }.distinct()
+        .takeIf { it.isNotEmpty() }
+        ?.let { langs -> t("Check the tags in ${langs.joinToString { it.english }}", "${langs.joinToString { it.native }} में टैग जाँचें", "${langs.joinToString { it.native }} માં ટૅગ તપાસો") }
+    else -> null
 }
 
 /** Steps the host may jump to: every step up to the first one that isn't ready. */
@@ -174,11 +211,10 @@ fun reachable(project: Project, step: Step): Boolean =
 private fun StepsScaffold(vm: AppController, project: Project) {
     val step = project.step
     val translating by vm.translating.collectAsStateWithLifecycle()
-    // Not while the message is being translated: what would be sent isn't ready yet.
-    val block = blocker(project, step) ?: if (step == Step.MESSAGE && translating != null) {
+    // Not while a message guests get is being translated: what would be sent isn't ready yet.
+    val block = if (step == Step.MESSAGE && translating.any { it in ProjectLogic.languagesInUse(project) }) {
         t("Translating your message…", "आपका संदेश अनुवाद हो रहा है…", "તમારા સંદેશનો અનુવાદ થાય છે…")
-    } else null
-    val needsLook = if (step == Step.NAMES) project.guests.count { g -> ProjectLogic.guestIssues(g, project.guests).any { it in ProjectLogic.BLOCKING } } else 0
+    } else blocker(project, step)
 
     Scaffold(
         topBar = {
@@ -211,17 +247,17 @@ private fun StepsScaffold(vm: AppController, project: Project) {
         },
         bottomBar = {
             val next = step.next
-            val hint = block ?: if (needsLook > 0) t(
-                "$needsLook guest(s) can't be sent until fixed",
-                "$needsLook मेहमान ठीक किए बिना नहीं भेजे जा सकते",
-                "$needsLook મહેમાન સુધાર્યા વિના મોકલી શકાશે નહીં",
-            ) else null
+            val hint = block ?: warning(project, step)
             if (next != null || hint != null) {
                 Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
                     if (hint != null) {
                         Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(), textAlign = TextAlign.Center)
                     }
-                    if (next != null) PrimaryButton(continueTo(next), onClick = { vm.goTo(next) }, enabled = block == null)
+                    if (next != null) PrimaryButton(
+                        if (next == Step.SEND) t("Start sending", "भेजना शुरू करें", "મોકલવાનું શરૂ કરો") else continueTo(next),
+                        onClick = { vm.goTo(next) },
+                        enabled = block == null,
+                    )
                 }
             }
         },
@@ -233,14 +269,16 @@ private fun StepsScaffold(vm: AppController, project: Project) {
                 Step.CARD -> CardScreen(vm, project)
                 Step.GUESTS -> GuestsScreen(vm, project)
                 Step.NAMES -> NamesScreen(vm, project)
+                Step.LANGUAGES -> LanguagesScreen(vm, project)
                 Step.MESSAGE -> MessageScreen(vm, project)
+                Step.REVIEW -> ReviewScreen(vm, project)
                 Step.SEND -> SendScreen(vm, project)
             }
         }
     }
 }
 
-/** Six thin bars, one per step: filled up to the current one. Tap a reached step to jump back. */
+/** One thin bar per step: filled up to the current one. Tap a reached step to jump back. */
 @Composable
 private fun StepProgress(project: Project, onJump: (Step) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -3,7 +3,7 @@ package com.amantran.app.logic
 import com.amantran.app.model.Guest
 import com.amantran.app.model.GuestSource
 import com.amantran.app.model.Lang
-import com.amantran.app.model.MessageSettings
+import com.amantran.app.model.MessageOrigin
 import com.amantran.app.model.Project
 import com.amantran.app.model.SlotKind
 import com.amantran.app.model.TextSlot
@@ -14,7 +14,13 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 object ProjectLogic {
-    fun newProject(): Project = Project(message = MessageSettings(Lang.EN, Templates.DEFAULTS.getValue(Lang.EN)))
+    fun newProject(): Project = Project(message = Messages.initial())
+
+    /**
+     * The language a new guest starts in: Gujarati or Hindi when their name is written in that
+     * script, else English. The host can move them on the Languages step.
+     */
+    fun startingLanguage(contactName: String): Lang = MessageTranslate.languageOf(contactName, Lang.EN)
 
     fun makeGuest(contactName: String, phone: String, onWhatsApp: Boolean?, source: GuestSource, project: Project): Guest {
         val check = Phone.check(phone)
@@ -27,6 +33,7 @@ object ProjectLogic {
             e164 = check.e164,
             numberStatus = check.status,
             onWhatsApp = onWhatsApp,
+            language = startingLanguage(contactName),
             flags = flags,
             // Clean names are fine as they are; odd names and people not on WhatsApp get a look first.
             reviewed = flags.isEmpty() && onWhatsApp != false,
@@ -99,10 +106,17 @@ object ProjectLogic {
      * translation of it), else their name spelled in those letters by sound. Never translated.
      */
     fun nameIn(guest: Guest, lang: Lang): String =
-        if (lang == Lang.EN) guest.name
-        else guest.nativeNames[lang]?.takeIf { it.isNotBlank() }
-            ?: guest.spelledNames[lang]?.takeIf { it.isNotBlank() }
-            ?: Translit.toScript(guest.name, lang)
+        guest.nativeNames[lang]?.takeIf { it.isNotBlank() }
+            ?: if (lang == Lang.EN) autoName(guest, lang)
+            else guest.spelledNames[lang]?.takeIf { it.isNotBlank() } ?: autoName(guest, lang)
+
+    /**
+     * The guest's name written in [lang]'s letters by the spelling rules alone. In English it's
+     * the name as written, or spelled in English letters when it's written in Hindi or Gujarati.
+     */
+    fun autoName(guest: Guest, lang: Lang): String =
+        if (lang == Lang.EN && MessageTranslate.languageOf(guest.name, Lang.EN) == Lang.EN) guest.name
+        else Translit.write(guest.name, lang)
 
     /**
      * Whether the translator's [spelling] of [name] in [lang] is the same name written in those
@@ -124,20 +138,34 @@ object ProjectLogic {
         }
     }
 
-    /** The host typed or pasted [text] into the message box (see [MessageVersions]). */
-    fun editMessage(project: Project, text: String): Project =
-        project.copy(message = MessageVersions.edit(project.message, text))
+    /** The host typed or pasted [text] into [lang]'s message box (see [Messages]). */
+    fun editMessage(project: Project, lang: Lang, text: String): Project =
+        project.copy(message = Messages.edit(project.message, lang, text))
 
-    /** The message in [lang] when it needs no translating, else null (see [MessageVersions]). */
-    fun storedVersion(project: Project, lang: Lang): Project? =
-        MessageVersions.stored(project.message, lang)?.let { project.copy(message = it) }
+    /** The languages guests are in, in language order. */
+    fun languagesInUse(project: Project): List<Lang> = Lang.entries.filter { l -> project.guests.any { it.language == l } }
 
-    /** A ready-made message in [lang], replacing the host's own. */
-    fun readyMade(project: Project, lang: Lang, simple: Boolean = false): Project =
-        project.copy(message = MessageSettings(lang, (if (simple) Templates.SIMPLE else Templates.DEFAULTS).getValue(lang)))
+    /** How many guests get each language. */
+    fun languageCounts(project: Project): Map<Lang, Int> = Lang.entries.associateWith { l -> project.guests.count { it.language == l } }
 
-    fun messageVars(project: Project, guest: Guest): Map<String, String> {
-        val lang = project.message.language
+    /** Languages that have guests but no message, so their guests would get an empty caption. */
+    fun languagesWithoutMessage(project: Project): List<Lang> =
+        languagesInUse(project).filter { project.message.of(it).body.isBlank() }
+
+    /**
+     * The languages whose messages are checked for tags: those with guests, and any message the
+     * host wrote themselves (an unused ready-made message doesn't matter).
+     */
+    fun checkedLanguages(project: Project): List<Lang> = Lang.entries.filter { l ->
+        val m = project.message.of(l)
+        m.body.isNotBlank() && (l in languagesInUse(project) || m.origin != MessageOrigin.READY_MADE)
+    }
+
+    /** Tag problems in the messages that matter (see [Messages.tagIssues]). */
+    fun tagIssues(project: Project): List<Messages.TagIssue> =
+        Messages.tagIssues(project.message, checkedLanguages(project), project.tagValues.keys)
+
+    fun messageVars(project: Project, guest: Guest, lang: Lang = guest.language): Map<String, String> {
         val values = tagValuesIn(project, lang)
         return values + mapOf(
             "name" to nameIn(guest, lang),
@@ -150,29 +178,43 @@ object ProjectLogic {
     fun messageFor(project: Project, guest: Guest): String =
         guest.messageOverride ?: templateMessageFor(project, guest)
 
+    /** The message for [guest]'s language with their name and the host's details filled in. */
     fun templateMessageFor(project: Project, guest: Guest): String =
-        Templates.render(project.message.body, messageVars(project, guest))
+        Templates.render(project.message.of(guest.language).body, messageVars(project, guest))
 
-    /** A preview guest for before any guests are added. */
-    fun sampleGuest(project: Project): Guest = Guest(
+    /** A preview guest in [lang] for before any guests are added. */
+    fun sampleGuest(project: Project, lang: Lang = project.message.language): Guest = Guest(
         id = "sample",
         source = GuestSource.MANUAL,
         contactName = "",
-        name = Templates.SAMPLE_NAME.getValue(project.message.language),
+        name = Templates.SAMPLE_NAME.getValue(Lang.EN),
+        nativeNames = mapOf(Lang.HI to Templates.SAMPLE_NAME.getValue(Lang.HI), Lang.GU to Templates.SAMPLE_NAME.getValue(Lang.GU)),
         phone = "",
         e164 = null,
         numberStatus = com.amantran.app.model.NumberStatus.INVALID,
         onWhatsApp = null,
+        language = lang,
     )
 
-    /** Tags in the message that would come out empty for everyone, so the host can fill them in. */
-    fun tagsMissingValues(project: Project, template: String = project.message.body): List<String> =
-        Templates.tagsIn(template).filter { key -> key != "name" && project.tagValues[key].orEmpty().isBlank() }
+    /** The guest to preview [lang]'s message with: the first guest in that language, else a sample. */
+    fun previewGuest(project: Project, lang: Lang): Guest =
+        project.guests.firstOrNull { it.language == lang } ?: sampleGuest(project, lang)
 
-    /** The text written in one of the card's slots for one guest (or the sample, for previews). */
+    /**
+     * Tags in the messages guests will get (and messages the host wrote) that would come out
+     * empty for everyone, so the host can fill them in.
+     */
+    fun tagsMissingValues(project: Project, langs: Collection<Lang> = checkedLanguages(project)): List<String> =
+        langs.flatMap { Templates.tagsIn(project.message.of(it).body) }.distinct()
+            .filter { key -> key != "name" && project.tagValues[key].orEmpty().isBlank() }
+
+    /**
+     * The text written in one of the card's slots for one guest (or the sample, for previews).
+     * The guest's name is written in their language's letters.
+     */
     fun slotText(project: Project, slot: TextSlot, guest: Guest?, sampleName: String): String =
         guest?.cardOverrides?.get(slot.id) ?: when (slot.kind) {
-            SlotKind.NAME -> guest?.name ?: sampleName
+            SlotKind.NAME -> guest?.let { nameIn(it, it.language) } ?: sampleName
             SlotKind.EXTRA -> slot.defaultValue
         }
 
@@ -184,10 +226,11 @@ object ProjectLogic {
 
     /** The card's text for one guest from the template alone, ignoring edits made for them. */
     fun templateSlotText(project: Project, slot: TextSlot, guest: Guest): String =
-        slotText(project, slot, guest.copy(cardOverrides = emptyMap()), guest.name)
+        slotText(project, slot, guest.copy(cardOverrides = emptyMap()), nameIn(guest, guest.language))
 
-    /** The longest name in the list, so the host can check that long names still fit. */
-    fun longestName(project: Project): String? = project.guests.maxByOrNull { it.name.length }?.name
+    /** The longest name in the list, as it goes on the card, so the host can check that long names still fit. */
+    fun longestName(project: Project): String? =
+        project.guests.map { nameIn(it, it.language) }.maxByOrNull { it.length }
 
     private val ISO_DATE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
     private val HH_MM = Regex("^\\d{2}:\\d{2}$")
