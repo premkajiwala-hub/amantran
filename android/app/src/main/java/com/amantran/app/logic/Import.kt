@@ -5,7 +5,8 @@ data class ImportRow(val name: String, val phone: String)
 
 object Import {
     /** A run of digits in any script, with spaces (no-break ones too), dashes, brackets, dots or invisible marks between. */
-    private val PHONE_RUN = Regex("(?U)\\(?(\\+|00)?\\(?\\d[\\d\\s\\p{Pd}\\p{Cf}().]{5,}\\d")
+    // Spelled out with \p{...} classes: Android's regex engine has no (?U) flag.
+    private val PHONE_RUN = Regex("\\(?(\\+|00)?\\(?\\p{Nd}[\\p{Nd}\\s\\p{Z}\\p{Pd}\\p{Cf}().]{5,}\\p{Nd}")
 
     /**
      * Parses a pasted list: one guest per line, name and number in either order, separated by a
