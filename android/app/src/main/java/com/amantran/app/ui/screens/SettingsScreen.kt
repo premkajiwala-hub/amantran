@@ -146,42 +146,6 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
                 }
             }
 
-            Section(
-                title = t("Chat-open log", "चैट खुलने का लॉग", "ચેટ ખૂલવાનો લૉગ"),
-                subtitle = t(
-                    "A record of each time Amantran asked WhatsApp to open a chat: the number used and what happened. It stays on this phone unless you share it. Share it if a chat didn't open.",
-                    "हर बार Amantran ने WhatsApp से चैट खोलने को कहा, उसका रिकॉर्ड: कौन-सा नंबर और क्या हुआ। आप शेयर न करें तो यह इसी फ़ोन पर रहता है। कोई चैट न खुले तो इसे शेयर करें।",
-                    "દરેક વખતે Amantran એ WhatsApp ને ચેટ ખોલવા કહ્યું તેનો રેકોર્ડ: કયો નંબર અને શું થયું. તમે શેર ન કરો તો આ ફોનમાં જ રહે છે. કોઈ ચેટ ન ખૂલે તો તેને શેર કરો.",
-                ),
-            ) {
-                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        val log = com.amantran.app.platform.SendLog.text()
-                        if (log.isBlank()) vm.message(t("The log is empty.", "लॉग खाली है।", "લૉગ ખાલી છે."))
-                        else {
-                            context.startActivity(
-                                android.content.Intent.createChooser(
-                                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Amantran chat-open log")
-                                        .putExtra(android.content.Intent.EXTRA_TEXT, deviceSummary(context) + "\n" + log),
-                                    null,
-                                ),
-                            )
-                        }
-                    }) { Text(t("Share log", "लॉग शेयर करें", "લૉગ શેર કરો")) }
-                    OutlinedButton(onClick = {
-                        val log = com.amantran.app.platform.SendLog.text()
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(deviceSummary(context) + "\n" + log))
-                        vm.message(t("Log copied", "लॉग कॉपी हुआ", "લૉગ કૉપી થયો"))
-                    }) { Text(t("Copy", "कॉपी", "કૉપી")) }
-                    OutlinedButton(onClick = {
-                        com.amantran.app.platform.SendLog.clear()
-                        vm.message(t("Log cleared", "लॉग साफ़ हुआ", "લૉગ સાફ થયો"))
-                    }) { Text(t("Clear", "साफ़ करें", "સાફ કરો")) }
-                }
-            }
-
             Section(title = t("Start over", "फिर से शुरू करें", "ફરીથી શરૂ કરો"), subtitle = t("Clears the card, guests and message on this phone.", "इस फ़ोन से कार्ड, मेहमान और संदेश हटा देता है।", "આ ફોનમાંથી કાર્ડ, મહેમાનો અને સંદેશ કાઢી નાખે છે.")) {
                 OutlinedButton(onClick = { confirmReset = true }) { Text(t("Start a new list", "नई सूची शुरू करें", "નવી યાદી શરૂ કરો")) }
             }
@@ -204,8 +168,3 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
         )
     }
 }
-
-/** The phone, Android and WhatsApp versions, at the top of a shared log. */
-private fun deviceSummary(context: android.content.Context): String =
-    "Amantran ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT}) · " +
-        listOf(Project.WHATSAPP, Project.WHATSAPP_BUSINESS).joinToString(" · ") { "$it ${WhatsApp.version(context, it)}" }

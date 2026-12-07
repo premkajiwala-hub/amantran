@@ -2,31 +2,43 @@ package com.amantran.app.platform
 
 import android.content.Context
 import android.util.Log
+import com.amantran.app.BuildConfig
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * A record of every time Amantran asks WhatsApp to open a chat: the guest, the number used, the
- * exact request and what happened. It stays on this phone (and in the phone's system log under
- * [TAG]) until the host copies or shares it from Settings, so a chat that doesn't open can be traced.
+ * Test builds only: a record of every time Amantran asks WhatsApp to open a chat (the guest, the
+ * number used, the exact request and what happened), in the system log under [TAG] and in
+ * send-log.txt, so a chat that doesn't open can be traced on a test phone or emulator. Release
+ * builds record nothing and remove any file an older build left behind.
  */
 object SendLog {
     const val TAG = "AmantranSend"
     private const val MAX_BYTES = 1_000_000L
     private const val KEEP_LINES = 4000
 
+    private val enabled = BuildConfig.DEBUG
     private val lock = Any()
     private var file: File? = null
     private val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 
     fun init(context: Context) {
-        file = File(context.filesDir, "send-log.txt")
+        val f = File(context.filesDir, "send-log.txt")
+        if (enabled) {
+            file = f
+        } else {
+            try {
+                f.delete()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /** One line: the time, what happened, then name=value pairs. */
     fun add(event: String, vararg details: Pair<String, Any?>) {
+        if (!enabled) return
         synchronized(lock) {
             val line = buildString {
                 append(time.format(Date())).append(' ').append(event)
@@ -41,22 +53,6 @@ object SendLog {
                 // The log is only a help; sending never depends on it.
             }
         }
-    }
-
-    fun text(): String = synchronized(lock) {
-        try {
-            file?.takeIf { it.exists() }?.readText().orEmpty()
-        } catch (_: Exception) {
-            ""
-        }
-    }
-
-    fun clear() = synchronized(lock) {
-        try {
-            file?.delete()
-        } catch (_: Exception) {
-        }
-        Unit
     }
 
     private fun show(v: Any?): String = when (v) {
