@@ -55,7 +55,6 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
@@ -318,14 +317,12 @@ fun whatsAppText(text: String): AnnotatedString {
 
 @Composable
 fun MessageBubble(text: String, modifier: Modifier = Modifier) {
-    // A new bubble for each new message. On some phones an updated bubble kept showing the
-    // message from before (empty after Clear) until the host switched language and back.
-    key(text) {
-        Text(
-            whatsAppText(text),
-            modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFDCF8C6)).padding(12.dp),
-            color = Color(0xFF111B21),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
+    val empty = text.isBlank()
+    Text(
+        if (empty) AnnotatedString(t("No message yet", "अभी कोई संदेश नहीं", "હજી કોઈ સંદેશ નથી")) else whatsAppText(text),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFDCF8C6)).padding(12.dp),
+        color = if (empty) Color(0xFF667781) else Color(0xFF111B21),
+        style = MaterialTheme.typography.bodyMedium,
+        fontStyle = if (empty) FontStyle.Italic else null,
+    )
 }

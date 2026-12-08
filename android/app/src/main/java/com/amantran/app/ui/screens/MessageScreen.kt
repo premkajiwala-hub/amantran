@@ -45,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -103,10 +102,7 @@ fun MessageScreen(vm: AppController, project: Project) {
         LanguageTabs(project, lang, translating, errors, issues, onPick = vm::showLanguage)
         TabNote(vm, project, lang, lang in translating, errors[lang])
 
-        // A fresh box for each language, and whenever the text changes from outside the box.
-        key(edits, lang) {
-            MessageEditor(vm, project, lang, lang in translating)
-        }
+        MessageEditor(vm, project, lang, lang in translating, edits)
 
         TagWarnings(issues.filter { it.lang == lang })
 
@@ -252,22 +248,30 @@ private fun TagWarnings(issues: List<Messages.TagIssue>) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MessageEditor(vm: AppController, project: Project, lang: Lang, translating: Boolean) {
-    var field by remember { mutableStateOf(TextFieldValue(project.message.of(lang).body)) }
+private fun MessageEditor(vm: AppController, project: Project, lang: Lang, translating: Boolean, edits: Int) {
+    // The words in the box: put in again for each language, and whenever they change from outside
+    // it (Clear, Undo, a translation). The box itself stays. Swapping in a new box made the "How it
+    // looks" preview below miss that change, so it kept showing the old message.
+    val box = remember(edits, lang) { mutableStateOf(TextFieldValue(project.message.of(lang).body)) }
+    val field = box.value
     // Picking a date: true when the {date} tag should also go into the message afterwards.
     var pickingDate by remember { mutableStateOf<Boolean?>(null) }
     var addingOwn by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
 
     fun push(v: TextFieldValue) {
-        field = v
-        vm.editMessage(lang, v.text)
+        val typed = v.text != box.value.text
+        box.value = v
+        // Only a change of words is the host's edit; moving the cursor or a selection isn't. (A
+        // text box also reports its words once more when it loses focus.)
+        if (typed) vm.editMessage(lang, v.text)
     }
 
     fun insertTag(key: String) {
         val token = "{$key}"
-        val sel = field.selection
-        push(TextFieldValue(field.text.replaceRange(sel.min, sel.max, token), TextRange(sel.min + token.length)))
+        val now = box.value
+        val sel = now.selection
+        push(TextFieldValue(now.text.replaceRange(sel.min, sel.max, token), TextRange(sel.min + token.length)))
     }
 
     val ownKeys = project.tagValues.keys.filter { it != "name" && it != "date" }
@@ -292,7 +296,7 @@ private fun MessageEditor(vm: AppController, project: Project, lang: Lang, trans
         }
         FormattedMessageField(
             value = field,
-            onChange = ::push,
+            onChange = { push(it) },
             onClear = { vm.clearMessage(lang) },
             busy = if (translating) {
                 t("Translating into ${lang.native}… The first time, the language downloads (about 30 MB).", "${lang.native} में अनुवाद हो रहा है… पहली बार भाषा डाउनलोड होती है (लगभग 30 MB)।", "${lang.native} માં અનુવાદ થાય છે… પહેલી વાર ભાષા ડાઉનલોડ થાય છે (આશરે 30 MB).")
