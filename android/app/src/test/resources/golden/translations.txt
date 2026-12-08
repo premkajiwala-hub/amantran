@@ -1,0 +1,468 @@
+=== ready-made en | en > hi
+प्रिय {name},
+
+बड़ों के आशीर्वाद से, {date} को हमारे शुभ अवसर पर आप सपरिवार सादर आमंत्रित हैं।
+
+निमंत्रण पत्र साथ में भेज रहे हैं। आपकी उपस्थिति हमारे लिए सौभाग्य होगी। 🙏
+
+=== ready-made en | en > gu
+પ્રિય {name},
+
+વડીલોના આશીર્વાદ સાથે, {date} ના રોજ અમારા શુભ પ્રસંગે આપને સહપરિવાર પધારવા અમારું હાર્દિક આમંત્રણ છે.
+
+આમંત્રણ પત્રિકા સાથે મોકલી છે. આપની હાજરી અમારા માટે આનંદની વાત હશે. 🙏
+
+=== simple en | en > hi
+प्रिय {name},
+
+हमारे शुभ अवसर पर आप सपरिवार सादर आमंत्रित हैं। 🙏
+
+=== simple en | en > gu
+પ્રિય {name},
+
+અમારા શુભ પ્રસંગે આપને સહપરિવાર પધારવા હાર્દિક આમંત્રણ છે. 🙏
+
+=== ready-made hi | hi > en
+Dear {name},
+
+With the blessings of our elders, we warmly invite you and your family to our celebration on {date}.
+
+Your invitation card is attached. We would love to have you with us. 🙏
+
+=== ready-made hi | hi > gu
+પ્રિય {name},
+
+વડીલોના આશીર્વાદ સાથે, {date} ના રોજ અમારા શુભ પ્રસંગે આપને સહપરિવાર પધારવા અમારું હાર્દિક આમંત્રણ છે.
+
+આમંત્રણ પત્રિકા સાથે મોકલી છે. આપની હાજરી અમારા માટે આનંદની વાત હશે. 🙏
+
+=== simple hi | hi > en
+Dear {name},
+
+We warmly invite you and your family to join us for our special occasion. 🙏
+
+=== simple hi | hi > gu
+પ્રિય {name},
+
+અમારા શુભ પ્રસંગે આપને સહપરિવાર પધારવા હાર્દિક આમંત્રણ છે. 🙏
+
+=== ready-made gu | gu > en
+Dear {name},
+
+With the blessings of our elders, we warmly invite you and your family to our celebration on {date}.
+
+Your invitation card is attached. We would love to have you with us. 🙏
+
+=== ready-made gu | gu > hi
+प्रिय {name},
+
+बड़ों के आशीर्वाद से, {date} को हमारे शुभ अवसर पर आप सपरिवार सादर आमंत्रित हैं।
+
+निमंत्रण पत्र साथ में भेज रहे हैं। आपकी उपस्थिति हमारे लिए सौभाग्य होगी। 🙏
+
+=== simple gu | gu > en
+Dear {name},
+
+We warmly invite you and your family to join us for our special occasion. 🙏
+
+=== simple gu | gu > hi
+प्रिय {name},
+
+हमारे शुभ अवसर पर आप सपरिवार सादर आमंत्रित हैं। 🙏
+
+=== wedding-en | en > hi
+(not translated: Bold, italic or strikethrough was lost.)
+
+=== wedding-en | en > gu
+(not translated: Bold, italic or strikethrough was lost.)
+
+=== engagement-hi | hi > en
+Respected {name} ji,
+
+Wdc99 w4edc wc021 w22cb w12a9 {date} w22d6 wc815 you and your family are cordially invited.
+
+W805a: {venue}
+Wc0f9: 6 PM
+
+With love,
+The entire Sharma family ❤️
+
+=== engagement-hi | hi > gu
+આદરણીય {name} જી,
+
+હમારી બેટી પ્રિયા કી સગાઈ {date} કો હૈ૤ આપ સહપરિવાર સાદર આમંત્રિત છો૤
+
+સ્થાન: {venue}
+સમય: સાંજે 6 વાગ્યે
+
+સપ્રેમ,
+સમસ્ત શર્મા પરિવાર ❤️
+
+=== babyshower-gu | gu > en
+Jai Shri Krishna {name},
+
+Wb7e3 w1aaf w5388 w3040 {date} w5516 w77e1 w5d13 w538c. W50e4 w544e w248 w2804.
+
+W3a83: {venue}
+
+Wfcfa w2c10 wb7e3 w75d8 w29fb w538c. 🙏
+
+From w34c0 w544e
+
+=== babyshower-gu | gu > hi
+जय श्री कृष्ण {name},
+
+अमारा घरे सीमंत प्रसंग {date} ना रोज राखेल छे. आप परिवार साथे आवशो.
+
+स्थळ: {venue}
+
+आपना आशीर्वाद अमारा माटे अमूल्य छे. 🙏
+
+निवेदक पटेल परिवार
+
+=== housewarming-en | en > hi
+ही {name}! 🏠
+
+वे'वे मोवेद इंतो और नेव होमे और अरे होस्तिंग अ स्माल्ल ग्रिहा प्रवेश पुजा ओन {date} अत सुबह 11 बजे
+
+अद्द्रेस्स: फ़्लात 402, शंती रेसिदेंकी, रिंग रोअद, सुरत - 395007
+काल्ल: 98765 43210
+
+दो कोमे विथ परिवार!
+
+सादर,
+अमित & नेहा
+
+=== housewarming-en | en > gu
+હી {name}! 🏠
+
+વે'વે મોવેદ ઇંતો ઔર નેવ હોમે ઔર અરે હોસ્તિંગ અ સ્માલ્લ ગ્રિહા પ્રવેશ પુજા ઓન {date} અત સવારે 11 વાગ્યે
+
+અદ્દ્રેસ્સ: ફ્લાત 402, શંતી રેસિદેંકી, રિંગ રોઅદ, સુરત - 395007
+કાલ્લ: 98765 43210
+
+દો કોમે વિથ પરિવાર!
+
+સાદર,
+અમિત & નેહા
+
+=== puja-hi | hi > en
+Jai Shri Ganesh 🙏
+
+Dear {name},
+
+Wdca0 w2318 w2546 {date} w22d6 wa566 w2dd5 w22cb w3c8e w22c9 wd08e wbe39 w4546 wc815 w20e4 wc0eb w270f w288b w272f w22ca w241 wa793 wa164 w938e
+
+With best wishes,
+The Gupta Family
+
+=== puja-hi | hi > gu
+જય શ્રી ગણેશ 🙏
+
+પ્રિય {name},
+
+હમારે ઘર પર {date} કો સત્યનારાયણ ભગવાન કી કથા કા આયોજન કિયા ગયા હૈ૤ આપ સભી સે નિવેદન હૈ કિ આકર પ્રસાદ ગ્રહણ કરેં૤
+
+શુભેચ્છક,
+ગુપ્તા પરિવાર
+
+=== birthday-gu | gu > en
+W9a07 {name}! 🎂🎉
+
+Wb7e3 w5449 w956e w3fb1 w4c9 {date} w5516 w77e1 7 PM wc731 w27aa.
+
+_Do come!_
+
+Thank you,
+Wc811 wd264 w181f
+
+=== birthday-gu | gu > hi
+हेलो {name}! 🎂🎉
+
+अमारा दीकरा आरवनो पहेलो जन्मदिवस {date} ना रोज शाम 7 बजे उजवीए छीए.
+
+_ज़रूर आइए!_
+
+धन्यवाद,
+मेहुल अने काजल
+
+=== condolence-en | en > hi
+प्रिय {name},
+
+विथ दीप सोर्रोव वे इंफ़ोर्म यौ ओफ़ थे देमिसे ओफ़ और बेलोवेद फ़थेर, श्री रमेशभाई देसाई.
+
+अ प्रयेर मीतिंग विल्ल बे हेल्द ओन {date} शाम 4 से 6 बजे तक अत {venue}.
+
+प्लीसे जोइन उस तो प्रय फ़ोर थे देपर्तेद सौल.
+
+देसाई परिवार
+
+=== condolence-en | en > gu
+પ્રિય {name},
+
+વિથ દીપ સોર્રોવ વે ઇંફોર્મ યૌ ઓફ થે દેમિસે ઓફ ઔર બેલોવેદ ફથેર, શ્રી રમેશભાઈ દેસાઈ.
+
+અ પ્રયેર મીતિંગ વિલ્લ બે હેલ્દ ઓન {date} સાંજે 4 થી 6 વાગ્યા સુધી અત {venue}.
+
+પ્લીસે જોઇન ઉસ તો પ્રય ફોર થે દેપર્તેદ સૌલ.
+
+દેસાઈ પરિવાર
+
+=== business-hi | hi > en
+Namaskar {name} ji,
+
+Wde70 w25ea w1de9 wc6e7 we6e1 w2732 wa455 w272f w22ca wdc99 w24e0 w28c4 *Shri Ganesh w10ec* w22c9 wcd3f {date} w22d6 10 AM w7acb
+
+W8b44: {venue}
+Wb66e: 99887 76655
+
+W9aaf w3eb wdca0 wac62 wb0e1 w22cb w95d2 w7b09
+
+Thank you,
+Wb7d6 w5afc
+
+=== business-hi | hi > gu
+નમસ્કાર {name} જી,
+
+હમેં યહ બતાતે હુએ હર્ષ હો રહા હૈ કિ હમારી નઈ દુકાન *શ્રી ગણેશ જ્વેલર્સ* કા ઉદ્ઘાટન {date} કો સવારે 10 વાગ્યે હોગા૤
+
+પતા: {venue}
+ફોન: 99887 76655
+
+આપકી ઉપસ્થિતિ હમારે લિએ સમ્માન કી બાત હોગી૤
+
+આભાર,
+રાકેશ જૈન
+
+=== screenshot-hi | hi > en
+Namaste {name} ji,
+
+Wde70 w9aba w25ea w1de9 wc6e7 w1e50 w3af5 w2732 wa457 w272f w22ca wdca0 wc44e w9e49 w21e6 w4350 w3af5 w22c9 w4927 wc815 w2111 w3af5 w22d6 w9ab6 wc2df w3a66 w35b8 w3811
+
+W22c: {date}
+
+W9ef3 w90ce w272f w22ca w2111 w4350 w7f6f wdca0 wc2df wb6c2 wa1b9 w4354 w9aad w49c wdca0 wac62 w1e50 w3af5 w22cb w95d2 w7b09
+
+With love,
+The whole family ❤️
+
+=== screenshot-hi | hi > gu
+નમસ્તે {name} જી,
+
+હમેં આપકો યહ બતાતે હુએ બહુત ખુશી હો રહી હૈ કિ હમારે પરિવાર મેં એક ખાસ ખુશી કા મૌકા હૈ૤ ઇસ ખુશી કો આપકે સાથ બાઁટના ચાહતે હૈં૤
+
+તારીખ: {date}
+
+આપસે અનુરોધ હૈ કિ ઇસ ખાસ દિન હમારે સાથ જરૂર શામિલ હોં૤ આપકા આના હમારે લિએ બહુત ખુશી કી બાત હોગી૤
+
+સપ્રેમ,
+સમસ્ત પરિવાર ❤️
+
+=== tag-positions-en | en > hi
+{name},
+यौ'रे इन्वितेद!
+दते: {date}
+वेनुए - {venue}.
+सी यौ ओन {date}!
+({name} & परिवार)
+फ़ोर देतैल्स काल्ल {host_phone}
+
+=== tag-positions-en | en > gu
+{name},
+યૌ'રે ઇન્વિતેદ!
+દતે: {date}
+વેનુએ - {venue}.
+સી યૌ ઓન {date}!
+({name} & પરિવાર)
+ફોર દેતૈલ્સ કાલ્લ {host_phone}
+
+=== tag-suffix-hi | hi > en
+{name} ji, w9aba w229c w9ab6 wc44e w22d6 {date} w22d6 weed2 w849e w3811
+{name} bhai, do come.
+
+=== tag-suffix-hi | hi > gu
+{name} જી, આપકો ઔર આપકે પરિવાર કો {date} કો આમંત્રિત કરતે હૈં૤
+{name} ભાઈ, જરૂર આવજો.
+
+=== tag-suffix-gu | gu > en
+{name}bhai, wfd03 {date}w5516 w77e1 w1df6 w538c.
+{name} ben, do come.
+
+=== tag-suffix-gu | gu > hi
+{name}भाई, आपने {date}ना रोज आमंत्रण छे.
+{name} बेन, ज़रूर आइए.
+
+=== hinglish-en | en > hi
+प्रिय {name} जी, आप सबको हमारी बेटी की शादी में ज़रूर आना है ओन {date}. 🙏 धन्यवाद!
+
+=== hinglish-en | en > gu
+પ્રિય {name} જી, આપ સબકો હમારી બેટી કી શાદી મેં જરૂર આના હૈ ઓન {date}. 🙏 ધન્યવાદ!
+
+=== mixed-in-en | en > hi
+प्रिय {name},
+
+प्लीसे जोइन उस फ़ोर थे शुभ विवाह ओफ़ और दौघ्तेर ओन {date}.
+
+सादर,
+मेहता परिवार
+
+=== mixed-in-en | en > gu
+પ્રિય {name},
+
+પ્લીસે જોઇન ઉસ ફોર થે શુભ વિવાહ ઓફ ઔર દૌઘ્તેર ઓન {date}.
+
+સાદર,
+મેહતા પરિવાર
+
+=== mixed-in-hi | hi > en
+Dear {name}, wdca0 w4ee3 w22c9 wedding reception {date} w22d6 Hotel Grand Bhagwati w9e49 wc815 Dress code: traditional.
+
+=== mixed-in-hi | hi > gu
+પ્રિય {name}, હમારે બેટે કા વેદ્દિંગ રેકેપ્તિઓન {date} કો હોતેલ ગ્રાંદ ભગ્વતી મેં હૈ૤ દ્રેસ્સ કોદે: ત્રદિતિઓનલ.
+
+=== formal-en | en > hi
+आदरणीय {name},
+
+वे सोलिकित यौर ग्रकिऔस प्रेसेंके विथ परिवार तो ब्लेस्स थे नेव्ली मर्रिएद कौप्ले अत थे रेकेप्तिओन ओन {date}.
+
+किंद्ली र्स्व्प बी 15 देकेंबेर.
+
+शुभकामनाओं सहित
+श्री एवं श्रीमती जयेश त्रिवेदी
+
+=== formal-en | en > gu
+આદરણીય {name},
+
+વે સોલિકિત યૌર ગ્રકિઔસ પ્રેસેંકે વિથ પરિવાર તો બ્લેસ્સ થે નેવ્લી મર્રિએદ કૌપ્લે અત થે રેકેપ્તિઓન ઓન {date}.
+
+કિંદ્લી ર્સ્વ્પ બી 15 દેકેંબેર.
+
+શુભકામનાઓ સહિત
+શ્રી અને શ્રીમતી જયેશ ત્રિવેદી
+
+=== informal-hi | hi > en
+W1dc {name}! 😄
+
+W2111 wc090 w2318 w2546 wa391 w2708 w9232 w272f, {date} w22d6 8 PM. Do come, w99b0 w3590!
+
+– w326a
+
+=== informal-hi | hi > gu
+અરે {name}! 😄
+
+ઇસ સંડે ઘર પર છોટી સી પાર્ટી હૈ, {date} કો રાત્રે 8 વાગ્યે૤ જરૂર આવજો, મજા આએગા!
+
+– રોહન
+
+=== formatting-gu | gu > en
+*Shubh Vivah*
+
+_Dear {name}_,
+
+Wf778 wa3ac ~20 w94f0~ w551f w354f w972b *{date}* w538c.
+
+📍 {venue}
+⏰ 9:30 AM
+
+=== formatting-gu | gu > hi
+*शुभ विवाह*
+
+_प्रिय {name}_,
+
+लग्ननी तारीख ~20 डिसेम्बर~ ने बदले हवे *{date}* छे.
+
+📍 {venue}
+⏰ सुबह 9:30 बजे
+
+=== numbers-en | en > hi
+प्रिय {name}, थे फ़ुंक्तिओन इस ओन {date} अत शाम 6:45 बजे अद्द्रेस्स: 12/ब, गांधी नगर, अह्मेदबद 380015. काल्ल 079-2654 3210 ओर +91 98250 12345.
+
+=== numbers-en | en > gu
+પ્રિય {name}, થે ફુંક્તિઓન ઇસ ઓન {date} અત સાંજે 6:45 વાગ્યે અદ્દ્રેસ્સ: 12/બ, ગાંધી નગર, અહ્મેદબદ 380015. કાલ્લ 079-2654 3210 ઓર +91 98250 12345.
+
+=== honorifics-en | en > hi
+श्री {name},
+श्रीमती {name},
+डॉ. {name} साहब,
+{name} काका और काकी,
+आदरणीय {name} मासी,
+
+=== honorifics-en | en > gu
+શ્રી {name},
+શ્રીમતી {name},
+ડૉ. {name} સાહેબ,
+{name} કાકા ઔર કાકી,
+આદરણીય {name} માસી,
+
+=== respectful-you-hi | hi > en
+W20e4 w229c w9aad wc44e wdca0 w7aed w159, this is our humble request. We look forward to welcoming you.
+
+=== respectful-you-hi | hi > gu
+આપ ઔર આપકા પરિવાર હમારે યહાઁ આએં, એ જ અમારી વિનંતી છે૤ આપની રાહ જોઈશું.
+
+=== sanskrit-closings-hi | hi > en
+|| Shri Ganeshay Namah ||
+
+Shubh Vivah
+
+Yours sincerely,
+The entire Agarwal family
+
+Looking forward to seeing you: wc94c 😊
+
+=== sanskrit-closings-hi | hi > gu
+॥ શ્રી ગણેશાય નમઃ ॥
+
+શુભ લગ્ન
+
+વિનીત,
+સમસ્ત અગ્રવાલ પરિવાર
+
+દર્શનાભિલાષી: બચ્ચે 😊
+
+=== formal-gu | gu > en
+Honourable {name},
+
+Wb7e3 w6270 Chi. Parthw5516 w8d42 wba60 Chi. Rita w248 {date} w5516 w77e1 wc64b w50e1 w538c. Wa86 w8d42 we287 w50e4 w544e w248 w490 w13db w2c10 wfeb9.
+
+From
+W8cf1 wcde4 w5393 Shri Krishn
+
+=== formal-gu | gu > hi
+माननीय {name},
+
+अमारा पुत्र चि. पार्थना शुभ लग्न चि. रीटा साथे {date} ना रोज नक्की कर्या छे. आ शुभ प्रसंगे आप परिवार साथे आवीने नवदंपतिने आशीर्वाद आपशो.
+
+निवेदक
+शाह परिवारना जय श्री कृष्ण
+
+=== short-en | en > hi
+हेय {name}, पर्ती अत मी प्लके ओन {date}! ब्रिंग स्नाक्क्स 🍕
+
+=== short-en | en > gu
+હેય {name}, પર્તી અત મી પ્લકે ઓન {date}! બ્રિંગ સ્નાક્ક્સ 🍕
+
+=== classic-hi | hi > en
+|| Shri Ganeshay Namah ||
+
+Respected {name} ji,
+
+W38ba w22cb w6001 wcca2 w270f wdca0 wc0f0 Chi. Amit w22c9 wbbc2 w18c6 Ayu. Neha w22d2 wc2df {date} w22d6 w47c8 w9971 wc6de wc815
+
+W2111 wbbc2 w53c8 w2546 w20e4 wc44e w9286 w241 w269b-wb4f0 w22d6 w6c10 w6403 w938e
+
+Looking forward to seeing you,
+The entire Jain family
+
+=== classic-hi | hi > gu
+॥ શ્રી ગણેશાય નમઃ ॥
+
+આદરણીય {name} જી,
+
+ઈશ્વર કી અસીમ કૃપા સે હમારે પુત્ર ચિ. અમિત કા શુભ વિવાહ આયુ. નેહા કે સાથ {date} કો હોના નિશ્ચિત હુઆ હૈ૤
+
+ઇસ શુભ અવસર પર આપ પરિવાર સહિત આકર વર-વધૂ કો આશીર્વાદ પ્રદાન કરેં૤
+
+દર્શનાભિલાષી,
+સમસ્ત જૈન પરિવાર
+
