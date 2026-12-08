@@ -15,6 +15,8 @@ import com.amantran.app.logic.Phone
 import com.amantran.app.logic.ProjectLogic
 import com.amantran.app.logic.TranslationCheckFailed
 import com.amantran.app.logic.MessageTranslator
+import com.amantran.app.logic.NameMemory
+import com.amantran.app.logic.NameSpeller
 import com.amantran.app.logic.Messages
 import com.amantran.app.logic.SendQueue
 import com.amantran.app.model.MessageOrigin
@@ -31,6 +33,7 @@ import com.amantran.app.model.TextSlot
 import com.amantran.app.platform.CardLoadException
 import com.amantran.app.platform.CardLoader
 import com.amantran.app.platform.CardPainter
+import com.amantran.app.platform.IndicXlit
 import com.amantran.app.platform.Phonebook
 import com.amantran.app.platform.NextGuestBubble
 import com.amantran.app.platform.OnDeviceTranslator
@@ -139,6 +142,13 @@ class AppController(private val app: Application) {
     /** One save at a time, each writing the project as it is then. */
     private val saveLock = Mutex()
 
+    /** How guests' names are spelled, kept across events: the host's corrections and IndicXlit's answers. */
+    private val nameMemory by lazy { NameMemory.load(File(app.filesDir, "name_memory.json"), IndicXlit.VERSION) }
+    /** One round of name spelling at a time, so the model is open once. */
+    private val spellLock = Mutex()
+    /** Set when the name model can't run on this phone; the spelling rules are used then. */
+    @Volatile private var xlitBroken = false
+
     init {
         viewModelScope.launch {
             val (p, preview) = withContext(Dispatchers.IO) { store.load() to CardLoader.loadPreview(store.cardFile) }
@@ -151,6 +161,22 @@ class AppController(private val app: Application) {
                 settings.namesSpelled = true
                 store.save(loaded)
             }
+            // Names spelled by the phone's translator before IndicXlit are spelled again. The host's
+            // own spellings stay, and are remembered for later events from now on.
+            if (!settings.namesByXlit) {
+                val respelled = loaded.copy(guests = loaded.guests.map { it.copy(spelledNames = emptyMap()) })
+                withContext(Dispatchers.IO) {
+                    respelled.guests.forEach { g ->
+                        if (g.name.isNotBlank() && ProjectLogic.inEnglishLetters(g.name)) {
+                            g.nativeNames.forEach { (l, n) -> if (l != Lang.EN && n.isNotBlank()) nameMemory.rememberHost(l, g.name, n) }
+                        }
+                    }
+                    nameMemory.save()
+                    store.save(respelled)
+                }
+                loaded = respelled
+                settings.namesByXlit = true
+            }
             _project.value = loaded
             _preview.value = preview
             if (!settings.onboarded) _overlay.value = Overlay.WELCOME
@@ -158,6 +184,8 @@ class AppController(private val app: Application) {
             // Amantran was closed while a guest's chat was open: ask whether it was sent.
             askAboutAwaiting()
             if (loaded.step in setOf(Step.NAMES, Step.LANGUAGES, Step.REVIEW, Step.SEND)) refreshWhatsAppNumbers()
+            // Names not spelled yet (new guests, or spelled again after an update) are ready before sending.
+            ProjectLogic.languagesInUse(loaded).forEach { spellGuestNames(it) }
         }
     }
 
@@ -193,7 +221,11 @@ class AppController(private val app: Application) {
                 ProjectLogic.languagesInUse(_project.value).forEach { spellGuestNames(it) }
                 refreshWhatsAppNumbers()
             }
-            Step.NAMES, Step.SEND -> refreshWhatsAppNumbers()
+            Step.SEND -> {
+                ProjectLogic.languagesInUse(_project.value).forEach { spellGuestNames(it) }
+                refreshWhatsAppNumbers()
+            }
+            Step.NAMES -> refreshWhatsAppNumbers()
             else -> Unit
         }
     }
@@ -464,10 +496,6 @@ class AppController(private val app: Application) {
         }
     }
 
-    /**
-     * Writes every guest's name in Gujarati or Hindi letters with the free on-phone translator, for
-     * messages in that language. Names the host already wrote in that script are kept.
-     */
     /** Old builds wrote converted names over the English ones; this puts the English back. */
     fun restoreLatinNames() {
         update { p -> p.copy(guests = p.guests.map { g -> g.latinName?.let { g.copy(name = it, latinName = null) } ?: g }) }
@@ -693,43 +721,84 @@ class AppController(private val app: Application) {
     /**
      * The host's own spelling of a guest's name in [lang], used on their card and in their
      * message; null goes back to Amantran's spelling. In English, a name written in English
-     * letters is the guest's name itself.
+     * letters is the guest's name itself. The host's spelling is remembered for later events.
      */
-    fun setGuestName(id: String, lang: Lang, name: String?) = updateGuest(id) { g ->
-        val clean = name?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
-        if (lang == Lang.EN && MessageTranslate.languageOf(g.name, Lang.EN) == Lang.EN && clean != null && MessageTranslate.languageOf(clean, Lang.EN) == Lang.EN) {
-            g.copy(name = clean, nativeNames = g.nativeNames - Lang.EN)
-        } else {
-            g.copy(nativeNames = if (clean == null) g.nativeNames - lang else g.nativeNames + (lang to clean))
+    fun setGuestName(id: String, lang: Lang, name: String?) {
+        val before = _project.value.guests.firstOrNull { it.id == id } ?: return
+        updateGuest(id) { g ->
+            val clean = name?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
+            if (lang == Lang.EN && MessageTranslate.languageOf(g.name, Lang.EN) == Lang.EN && clean != null && MessageTranslate.languageOf(clean, Lang.EN) == Lang.EN) {
+                g.copy(name = clean, nativeNames = g.nativeNames - Lang.EN, spelledNames = if (clean == g.name) g.spelledNames else emptyMap())
+            } else {
+                g.copy(nativeNames = if (clean == null) g.nativeNames - lang else g.nativeNames + (lang to clean))
+            }
+        }
+        _project.value.guests.firstOrNull { it.id == id }?.let { rememberCorrections(before, it) }
+    }
+
+    /** Saves the host's changes to a guest from the Names step; their spellings of the name are remembered for later events. */
+    fun saveEditedGuest(id: String, edited: Guest) {
+        val before = _project.value.guests.firstOrNull { it.id == id } ?: return
+        // A new name is spelled again; until then the rules spell it.
+        val after = edited.copy(reviewed = true, spelledNames = if (edited.name == before.name) edited.spelledNames else emptyMap())
+        updateGuest(id) { after }
+        rememberCorrections(before, after)
+    }
+
+    /**
+     * The host changed [before] into [after]: keeps their new Gujarati or Hindi spelling of the
+     * name for every later event (NameMemory), forgets one they took back, and spells the guests'
+     * names again so the others get what was learnt.
+     */
+    private fun rememberCorrections(before: Guest, after: Guest) {
+        val changed = listOf(Lang.GU, Lang.HI).filter { before.nativeNames[it] != after.nativeNames[it] }
+        if (changed.isEmpty() && before.name == after.name) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                for (l in changed) {
+                    before.nativeNames[l]?.takeIf { it.isNotBlank() && ProjectLogic.inEnglishLetters(before.name) }
+                        ?.let { nameMemory.forgetHost(l, before.name, it) }
+                    after.nativeNames[l]?.takeIf { it.isNotBlank() && ProjectLogic.inEnglishLetters(after.name) }
+                        ?.let { nameMemory.rememberHost(l, after.name, it) }
+                }
+                nameMemory.save()
+            }
+            ProjectLogic.languagesInUse(_project.value).forEach { spellGuestNames(it) }
         }
     }
 
     /**
-     * Asks the phone's translator how it spells each guest's name in [lang] and keeps the spellings
-     * that are the same name (it writes "Aakash" as "आकाश" where the rules give "आकश"). In the
-     * background; until then, and if there's no translator yet, the rules' spelling is used.
+     * Spells every guest's name in [lang]'s letters for their card and message (NameSpeller): the
+     * host's corrections from any event, Amantran's word list, then IndicXlit, all on the phone.
+     * In the background; until then, and if the model can't run, the spelling rules spell names.
+     * The phone's translator (ML Kit) is never used for names.
      */
     fun spellGuestNames(lang: Lang) {
         if (lang == Lang.EN) return
-        val todo = _project.value.guests.filter {
-            it.name.isNotBlank() && ProjectLogic.inEnglishLetters(it.name) && it.spelledNames[lang] == null && it.nativeNames[lang].isNullOrBlank()
-        }
-        if (todo.isEmpty()) return
         viewModelScope.launch {
-            val spelled = try {
-                OnDeviceTranslator.translate(todo.map { it.name }, Lang.EN, lang)
-            } catch (_: Exception) {
-                return@launch
+            spellLock.withLock {
+                val names = _project.value.guests.map { it.name }.filter { it.isNotBlank() && ProjectLogic.inEnglishLetters(it) }.distinct()
+                if (names.isEmpty()) return@withLock
+                val spelled = withContext(Dispatchers.Default) {
+                    NameSpeller(nameMemory, ::spellWithModel).spell(names, lang).also { withContext(Dispatchers.IO) { nameMemory.save() } }
+                }
+                // Only guests whose spelling changed; a name changed meanwhile is spelled next time.
+                fun changed(g: Guest) = spelled[g.name]?.let { it != g.spelledNames[lang] } == true
+                if (_project.value.guests.none(::changed)) return@withLock
+                update { p -> p.copy(guests = p.guests.map { g -> if (changed(g)) g.copy(spelledNames = g.spelledNames + (lang to spelled.getValue(g.name)!!)) else g }) }
             }
-            val keep = todo.indices.associate { i ->
-                todo[i].id to spelled[i].trim().takeIf { ProjectLogic.goodSpelling(todo[i].name, it, lang) }?.let { ProjectLogic.mergeSpelling(todo[i].name, it, lang) }
-            }
-            update { p ->
-                p.copy(guests = p.guests.map { g ->
-                    // "" remembers that the rules' spelling is better, so it isn't asked again.
-                    if (g.id in keep) g.copy(spelledNames = g.spelledNames + (lang to keep[g.id].orEmpty())) else g
-                })
-            }
+        }
+    }
+
+    /** IndicXlit's spelling of each of [words], with the model opened for this batch only. */
+    private fun spellWithModel(words: List<String>, lang: Lang): Map<String, String> {
+        if (xlitBroken) return emptyMap()
+        return try {
+            IndicXlit.spellAll({ IndicXlit.fromAssets(app) }, words, lang)
+        } catch (e: Throwable) {
+            // Its native code won't load on this phone: don't try again until the app restarts.
+            if (e is LinkageError) xlitBroken = true
+            emptyMap()
         }
     }
 

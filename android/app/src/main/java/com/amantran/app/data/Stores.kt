@@ -69,6 +69,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("namesSpelled", false)
         set(value) = prefs.edit().putBoolean("namesSpelled", value).apply()
 
+    /** True once names spelled by the phone's translator (before IndicXlit) were dropped to be spelled again. */
+    var namesByXlit: Boolean
+        get() = prefs.getBoolean("namesByXlit", false)
+        set(value) = prefs.edit().putBoolean("namesByXlit", value).apply()
+
     var seenPlacerTip: Boolean
         get() = prefs.getBoolean("seenPlacerTip", false)
         set(value) = prefs.edit().putBoolean("seenPlacerTip", value).apply()

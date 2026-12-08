@@ -103,7 +103,7 @@ fun NamesScreen(vm: AppController, project: Project) {
         } else {
             EditGuestDialog(
                 guest = guest,
-                onSave = { updated -> vm.updateGuest(id) { updated.copy(reviewed = true) }; editingId = null },
+                onSave = { updated -> vm.saveEditedGuest(id, updated); editingId = null },
                 onRemove = { vm.removeGuest(id); editingId = null },
                 onDismiss = { editingId = null },
             )

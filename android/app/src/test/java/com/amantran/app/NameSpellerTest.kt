@@ -60,6 +60,13 @@ class NameSpellerTest {
         assertEquals(listOf("pratham", "zeel"), model.asked.flatten())
     }
 
+    @Test fun theWordListBeatsTheModel() {
+        // Bharat is ભરત (a name), not ભારત (India), whatever the model says.
+        val model = FakeModel(mapOf("bharat" to "ભારત", "kajiwala" to "કાજીવાળા"))
+        assertEquals("ભરતભાઈ કાજીવાલા", NameSpeller(memory(), model).spell("Bharatbhai Kajiwala", Lang.GU))
+        assertTrue(model.asked.isEmpty())
+    }
+
     @Test fun aNameTheModelCantSpellIsNullAndAskedAgainLater() {
         val s = NameSpeller(memory(), FakeModel(emptyMap()))
         assertNull(s.spell("Pratham Patel", Lang.GU))

@@ -109,17 +109,18 @@ object ProjectLogic {
 
     /**
      * The guest's name for a message in [lang]. In Gujarati or Hindi it's the spelling the host
-     * typed for them, else how the phone's translator spells it (when that's the same name, not a
-     * translation of it), else their name spelled in those letters by sound. Never translated.
+     * typed for them, else Amantran's spelling of it by sound (see NameSpeller: the host's earlier
+     * corrections, the word list, then IndicXlit), else, until that's ready, the spelling rules'.
+     * Never translated.
      */
     fun nameIn(guest: Guest, lang: Lang): String =
         guest.nativeNames[lang]?.takeIf { it.isNotBlank() }
             ?: when {
                 lang == Lang.EN -> autoName(guest, lang)
                 // Already written in Hindi or Gujarati letters: kept as written (or shifted across
-                // the two scripts), never sent through the translator.
+                // the two scripts).
                 !inEnglishLetters(guest.name) -> autoName(guest, lang)
-                else -> guest.spelledNames[lang]?.takeIf { it.isNotBlank() }?.let { mergeSpelling(guest.name, it, lang) } ?: autoName(guest, lang)
+                else -> guest.spelledNames[lang]?.takeIf { it.isNotBlank() } ?: autoName(guest, lang)
             }
 
     /** True for a name written in English letters (the translator may spell those). */
@@ -132,31 +133,6 @@ object ProjectLogic {
     fun autoName(guest: Guest, lang: Lang): String =
         if (lang == Lang.EN && MessageTranslate.languageOf(guest.name, Lang.EN) == Lang.EN) guest.name
         else Translit.write(guest.name, lang)
-
-    /**
-     * The translator's [spelling] of [name] with each word the spelling dictionary knows written
-     * the dictionary's way: the translator writes "Bharat" as "ભારત" (the country), not "ભરત".
-     */
-    fun mergeSpelling(name: String, spelling: String, lang: Lang): String {
-        val words = name.trim().split(SPACES)
-        val spelled = spelling.trim().split(SPACES)
-        if (words.size != spelled.size) return spelling.trim()
-        return words.indices.joinToString(" ") { i -> if (Translit.knows(words[i])) Translit.toScript(words[i], lang) else spelled[i] }
-    }
-
-    private val SPACES = Regex("\\s+")
-
-    /**
-     * Whether the translator's [spelling] of [name] in [lang] is the same name written in those
-     * letters ("Aakash" → "आकाश") rather than a translation ("Harsh" → "सख्त") or left as it was.
-     * Words in the spelling dictionary keep the dictionary's spelling.
-     */
-    fun goodSpelling(name: String, spelling: String, lang: Lang): Boolean {
-        if (spelling.isBlank() || MessageTranslate.languageOf(spelling, Lang.EN) != lang) return false
-        val ours = Translit.toScript(name, lang)
-        if (name.split(Regex("\\s+")).all { Translit.knows(it) }) return false
-        return name.split(Regex("\\s+")).size == spelling.trim().split(Regex("\\s+")).size && MessageTranslator.soundsAlike(spelling, ours)
-    }
 
     /** The tag values for a message in [lang]: what the host typed, or its translation. */
     fun tagValuesIn(project: Project, lang: Lang): Map<String, String> {

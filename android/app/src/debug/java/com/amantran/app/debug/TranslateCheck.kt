@@ -4,8 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.amantran.app.logic.Translit
+import com.amantran.app.logic.NameMemory
+import com.amantran.app.logic.NameSpeller
 import com.amantran.app.model.Lang
+import com.amantran.app.platform.IndicXlit
 import com.amantran.app.platform.OnDeviceTranslator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +26,9 @@ import java.io.File
  *   adb shell am broadcast -n com.amantran.app/.debug.TranslateCheck
  *
  * Each case: {"id", "text", "from", "to", "mode"}: "raw" sends the text to the translator as it
- * is, "message" runs it through Amantran's message translation, "name" spells a guest's name.
+ * is, "message" runs it through Amantran's message translation, "name" spells a guest's name the
+ * way the app does (word list, then IndicXlit), with an empty name memory so nothing of the
+ * host's is used or changed.
  */
 class TranslateCheck : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -33,6 +37,12 @@ class TranslateCheck : BroadcastReceiver() {
         // Not tied to the broadcast's time limit: a long corpus takes minutes.
         scope.launch {
             val out = JSONArray()
+            // The name model is opened once for all the cases.
+            var xlit: IndicXlit? = null
+            val speller = NameSpeller(NameMemory(null, IndicXlit.VERSION)) { words, lang ->
+                val x = xlit ?: IndicXlit.fromAssets(context).also { xlit = it }
+                words.mapNotNull { w -> x.spell(w, lang)?.let { w to it } }.toMap()
+            }
             try {
                 val cases = JSONObject(File("/data/local/tmp/tr_in.json").readText()).getJSONArray("cases")
                 for (i in 0 until cases.length()) {
@@ -43,7 +53,7 @@ class TranslateCheck : BroadcastReceiver() {
                     val result = try {
                         when (c.optString("mode", "raw")) {
                             "message" -> MessageCheck.translate(text, from, to)
-                            "name" -> Translit.toScript(text, to)
+                            "name" -> if (to == Lang.EN) text else speller.spell(text, to) ?: "ERROR: not spelled"
                             else -> OnDeviceTranslator.translate(listOf(text), from, to).single()
                         }
                     } catch (e: Exception) {
@@ -53,6 +63,8 @@ class TranslateCheck : BroadcastReceiver() {
                 }
             } catch (e: Exception) {
                 out.put(JSONObject().put("error", e.toString()))
+            } finally {
+                xlit?.close()
             }
             File(files, "tr_out.json").writeText(out.toString(2))
             File(files, "tr_done").writeText("${out.length()}")

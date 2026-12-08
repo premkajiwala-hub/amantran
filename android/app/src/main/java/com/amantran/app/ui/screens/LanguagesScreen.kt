@@ -314,7 +314,8 @@ fun NameFixDialog(vm: AppController, project: Project, guest: Guest, onDismiss: 
         },
         confirmButton = {
             Button(
-                onClick = { vm.setGuestName(guest.id, lang, if (clean == auto || clean.isEmpty()) null else clean); onDismiss() },
+                // Saving their own spelling unchanged keeps it, even once Amantran has learnt it too.
+                onClick = { vm.setGuestName(guest.id, lang, if (clean.isEmpty() || (clean == auto && clean != guest.nativeNames[lang])) null else clean); onDismiss() },
             ) { Text(t("Save", "सहेजें", "સાચવો")) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "रद्द करें", "રદ કરો")) } },

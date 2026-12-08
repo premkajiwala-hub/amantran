@@ -12,8 +12,8 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Google's free on-phone translator (ML Kit). Each language is downloaded once (about 30 MB,
- * needs internet); after that it works offline. Used to write names in Gujarati or Hindi letters
- * and to translate the host's own message.
+ * needs internet); after that it works offline. Translates the invitation message and the host's
+ * details. Guests' names are never sent to it: IndicXlit spells those (see NameSpeller).
  */
 object OnDeviceTranslator {
     private fun code(lang: Lang): String = when (lang) {

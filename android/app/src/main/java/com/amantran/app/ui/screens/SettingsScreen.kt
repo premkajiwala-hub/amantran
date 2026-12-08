@@ -151,7 +151,11 @@ fun SettingsScreen(vm: AppController, onBack: () -> Unit) {
             }
 
             Text(
-                t("Amantran ${BuildConfig.VERSION_NAME}. Card fonts from Google Fonts, under the SIL Open Font License.", "Amantran ${BuildConfig.VERSION_NAME}। कार्ड के फ़ॉन्ट Google Fonts से, SIL Open Font License के तहत।", "Amantran ${BuildConfig.VERSION_NAME}. કાર્ડના ફૉન્ટ Google Fonts માંથી, SIL Open Font License હેઠળ."),
+                t(
+                    "Amantran ${BuildConfig.VERSION_NAME}. Card fonts from Google Fonts, under the SIL Open Font License. Names are spelled with IndicXlit by AI4Bharat and ONNX Runtime by Microsoft, both under the MIT License.",
+                    "Amantran ${BuildConfig.VERSION_NAME}। कार्ड के फ़ॉन्ट Google Fonts से, SIL Open Font License के तहत। नाम AI4Bharat के IndicXlit और Microsoft के ONNX Runtime से लिखे जाते हैं, दोनों MIT License के तहत।",
+                    "Amantran ${BuildConfig.VERSION_NAME}. કાર્ડના ફૉન્ટ Google Fonts માંથી, SIL Open Font License હેઠળ. નામ AI4Bharat ના IndicXlit અને Microsoft ના ONNX Runtime થી લખાય છે, બંને MIT License હેઠળ.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -168,16 +168,13 @@ class MessagesTest {
         val withFixed = p.copy(guests = listOf(fixed))
         assertEquals("પ્રેમ કાજીવાળા", ProjectLogic.slotText(withFixed, withFixed.slots.single(), fixed, "x"))
         assertTrue(ProjectLogic.messageFor(withFixed, fixed).contains("પ્રેમ કાજીવાળા"))
-        // A translator spelling that's the same name is used until the host writes their own.
+        // Amantran's spelling (NameSpeller) is used until the host writes their own.
         val spelled = prem.copy(spelledNames = mapOf(Lang.HI to "प्रेम काजीवाला"))
         assertEquals("प्रेम काजीवाला", ProjectLogic.nameIn(spelled, Lang.HI))
         assertEquals("प्रेम", ProjectLogic.nameIn(spelled.copy(nativeNames = mapOf(Lang.HI to "प्रेम")), Lang.HI))
-        // A name already in Gujarati letters is kept as written, whatever the translator said.
+        // A name already in Gujarati letters is kept as written.
         val written = guest("પ્રેમ કાજીવાલા").copy(spelledNames = mapOf(Lang.GU to "પ્રમુખા કેજીવાલા"))
         assertEquals("પ્રેમ કાજીવાલા", ProjectLogic.nameIn(written, Lang.GU))
-        // Words the spelling dictionary knows keep its spelling: Bharat is ભરત, not ભારત (India).
-        assertEquals("ભરતભાઈ કાજીવાલા", ProjectLogic.mergeSpelling("Bharatbhai Kajiwala", "ભારતભાઈ કાજીવાલા", Lang.GU))
-        assertEquals("आकाश वर्मा", ProjectLogic.mergeSpelling("Aakash Verma", "आकाश वर्मा", Lang.HI))
     }
 
     private fun guest(name: String, id: String = name) = Guest(
