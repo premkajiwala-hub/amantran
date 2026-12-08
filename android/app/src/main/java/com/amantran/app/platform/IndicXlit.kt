@@ -28,6 +28,8 @@ class IndicXlit private constructor(encoder: ByteArray, decoder: ByteArray, voca
     private val tgt: List<String>
 
     init {
+        // No usage reports to Microsoft (see also AndroidManifest.xml).
+        runCatching { env.setTelemetry(false) }
         val options = OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }
         enc = env.createSession(encoder, options)
         dec = env.createSession(decoder, options)
