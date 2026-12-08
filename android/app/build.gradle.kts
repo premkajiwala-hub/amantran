@@ -62,6 +62,11 @@ android {
         // Compress the translator's native code inside the APK so the download is smaller.
         jniLibs.useLegacyPackaging = true
     }
+
+    // The name-spelling model is read whole into memory; storing it uncompressed makes that quick.
+    androidResources {
+        noCompress += "onnx"
+    }
 }
 
 kotlin {
@@ -83,9 +88,18 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.googlecode.libphonenumber:libphonenumber:9.0.44")
-    // Free on-phone translation for names and messages (languages download once).
+    // Free on-phone translation of messages (languages download once). Not used for names.
     implementation("com.google.mlkit:translate:17.0.3")
+    // Runs IndicXlit, which spells guests' names in Gujarati and Hindi (MIT; see tools/indicxlit).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // The same runtime for the computer, so unit tests run the real model.
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
+}
+
+// Unit tests run on the computer: use the desktop runtime there, not the phone one (same classes).
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
 }
