@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="160" height="160" role="img" aria-label="Amantran logo: a lotus">
+  <!-- The app's launcher icon (res/drawable/ic_launcher_*.xml): a lotus on a soft white tile. -->
+  <defs>
+    <linearGradient id="tile" x1="54" y1="18" x2="54" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EEEEF2"/>
+    </linearGradient>
+    <linearGradient id="outerL" x1="35" y1="41" x2="35" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF5C8A"/>
+      <stop offset="1" stop-color="#D9286A"/>
+    </linearGradient>
+    <linearGradient id="outerR" x1="65" y1="41" x2="65" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF5C8A"/>
+      <stop offset="1" stop-color="#D9286A"/>
+    </linearGradient>
+    <linearGradient id="midL" x1="41" y1="33" x2="41" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A6B"/>
+      <stop offset="1" stop-color="#F2456E"/>
+    </linearGradient>
+    <linearGradient id="midR" x1="59" y1="33" x2="59" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A6B"/>
+      <stop offset="1" stop-color="#F2456E"/>
+    </linearGradient>
+    <linearGradient id="centre" x1="50" y1="25" x2="50" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC857"/>
+      <stop offset="1" stop-color="#FF8A3D"/>
+    </linearGradient>
+  </defs>
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="url(#tile)" stroke="#E4E4EA" stroke-width="0.6"/>
+  <g transform="translate(11 13.15) scale(0.86)">
+    <path fill="#D9286A" fill-opacity="0.10" d="M50,72C38,68 22,60 20,44c10,-1 22,6 30,28ZM50,72C62,68 78,60 80,44c-10,-1 -22,6 -30,28Z"/>
+    <path fill="url(#outerL)" fill-opacity="0.85" d="M50,70C38,66 22,58 20,42c10,-1 22,6 30,28Z"/>
+    <path fill="url(#outerR)" fill-opacity="0.85" d="M50,70C62,66 78,58 80,42c-10,-1 -22,6 -30,28Z"/>
+    <path fill="url(#midL)" fill-opacity="0.88" d="M50,70C40,62 31,50 33,33c9,3 17,15 17,37Z"/>
+    <path fill="url(#midR)" fill-opacity="0.88" d="M50,70C60,62 69,50 67,33c-9,3 -17,15 -17,37Z"/>
+    <path fill="url(#centre)" fill-opacity="0.95" d="M50,70C43,58 41,42 50,25c9,17 7,33 0,45Z"/>
+  </g>
+</svg>
