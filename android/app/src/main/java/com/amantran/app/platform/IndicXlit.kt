@@ -60,6 +60,13 @@ class IndicXlit private constructor(encoder: ByteArray, decoder: ByteArray, voca
             File(dir, "indicxlit-decoder.onnx").readBytes(),
             File(dir, "indicxlit-vocab.txt").readLines(Charsets.UTF_8),
         )
+
+        /**
+         * The top spelling of each of [words] in [lang], with the model opened for this batch and
+         * closed after (it takes ~150 MB while open). Words it can't spell are left out.
+         */
+        fun spellAll(open: () -> IndicXlit, words: List<String>, lang: Lang): Map<String, String> =
+            open().use { x -> words.mapNotNull { w -> runCatching { x.spell(w, lang) }.getOrNull()?.let { w to it } }.toMap() }
     }
 
     private class Hypo(val tokens: List<Int>, val score: Float)

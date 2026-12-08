@@ -47,7 +47,8 @@ object Translit {
         "mahendra" to "महेंद्र", "narendra" to "नरेंद्र", "jayesh" to "जयेश", "hitesh" to "हितेश", "paresh" to "परेश",
     )
 
-    private val SUFFIXES = listOf("bhai", "ben", "kumar", "ji", "kaka", "masi")
+    /** Endings joined to a name ("Bharatbhai", "Rajeshkumar"), spelled apart from it. */
+    val SUFFIXES = listOf("bhai", "ben", "kumar", "ji", "kaka", "masi")
     private val LATIN_WORD = Regex("[A-Za-z]+")
     private val NO_ANUSVARA = setOf("y", "r", "l", "v", "w", "h", "n", "m")
 
